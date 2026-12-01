@@ -1,527 +1,596 @@
 <?php
 /**
- * Plugin Name: HivePress Nova Poshta COD Delivery
- * Description: Додає кнопку оформлення доставки з післяплатою (Нова Пошта) на сторінку оголошення HivePress та дублює замовлення в HivePress Messages.
- * Version: 1.1.0
- * Author: Custom Dev
- * Text Domain: hp-np-delivery
+ * Plugin Name: UA HP Nova Poshta
+ * Plugin URI: https://uaserver.pp.ua/
+ * Update URI: https://github.com/portallcomua/UA-HP-Nova-Poshta
+ * Description: Nova Poshta delivery checkout for HivePress listings with cash on delivery.
+ * Version: 1.2.0
+ * Requires at least: 6.0
+ * Requires PHP: 7.4
+ * Author: UAServer
+ * Author URI: https://uaserver.pp.ua/
+ * Text Domain: ua-hp-nova-poshta
+ * Domain Path: /languages
+ * License: GPL-2.0-or-later
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class HP_Nova_Poshta_Delivery {
+define( 'UA_HPNP_VERSION', '1.2.0' );
+define( 'UA_HPNP_FILE', __FILE__ );
+define( 'UA_HPNP_BASENAME', plugin_basename( __FILE__ ) );
+define( 'UA_HPNP_REPOSITORY', 'portallcomua/UA-HP-Nova-Poshta' );
+define( 'UA_HPNP_SERVICE_SLUG', 'ua-hp-nova-poshta' );
 
-	public function __construct() {
-		// 1. Реєстрація типу запису для замовлень
-		add_action( 'init', [ $this, 'register_order_cpt' ] );
+final class UA_HP_Nova_Poshta {
+	private static $instance = null;
 
-		// 2. Сторінка налаштувань API ключа в адмінці
-		add_action( 'admin_menu', [ $this, 'add_admin_settings_page' ] );
-		add_action( 'admin_init', [ $this, 'register_settings' ] );
-
-		// 3. Додавання кнопки та модального вікна на сторінку оголошення HivePress
-		add_filter( 'hivepress/v1/templates/listing_view_page', [ $this, 'add_delivery_button_to_template' ] );
-		add_action( 'wp_footer', [ $this, 'render_delivery_modal' ] );
-
-		// 4. AJAX обробники
-		add_action( 'wp_ajax_hp_np_search_cities', [ $this, 'ajax_search_cities' ] );
-		add_action( 'wp_ajax_nopriv_hp_np_search_cities', [ $this, 'ajax_search_cities' ] );
-
-		add_action( 'wp_ajax_hp_np_get_warehouses', [ $this, 'ajax_get_warehouses' ] );
-		add_action( 'wp_ajax_nopriv_hp_np_get_warehouses', [ $this, 'ajax_get_warehouses' ] );
-
-		add_action( 'wp_ajax_hp_np_submit_order', [ $this, 'ajax_submit_order' ] );
-		add_action( 'wp_ajax_nopriv_hp_np_submit_order', [ $this, 'ajax_submit_order' ] );
-
-		// 5. Метабокс в адмінці
-		add_action( 'add_meta_boxes', [ $this, 'add_order_meta_boxes' ] );
+	public static function instance() {
+		if ( null === self::$instance ) {
+			self::$instance = new self();
+		}
+		return self::$instance;
 	}
 
-	/**
-	 * 1. Реєстрація закритого типу запису для замовлень
-	 */
-	public function register_order_cpt() {
-		register_post_type( 'hp_np_order', [
-			'labels'          => [
-				'name'          => 'Замовлення НП',
-				'singular_name' => 'Замовлення НП',
-				'menu_name'     => 'Замовлення НП',
-			],
-			'public'          => false,
-			'show_ui'         => true,
-			'show_in_rest'    => false,
+	private function __construct() {
+		add_action( 'init', array( $this, 'register_order_type' ) );
+		add_action( 'admin_menu', array( $this, 'admin_menu' ) );
+		add_action( 'admin_init', array( $this, 'register_settings' ) );
+		add_action( 'plugins_loaded', array( $this, 'register_paybox_service' ), 30 );
+		add_filter( 'hivepress/v1/templates/listing_view_page', array( $this, 'add_listing_button' ) );
+		add_action( 'wp_footer', array( $this, 'render_modal' ) );
+		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ) );
+
+		add_action( 'wp_ajax_ua_hpnp_cities', array( $this, 'ajax_cities' ) );
+		add_action( 'wp_ajax_ua_hpnp_warehouses', array( $this, 'ajax_warehouses' ) );
+		add_action( 'wp_ajax_ua_hpnp_submit', array( $this, 'ajax_submit' ) );
+
+		add_filter( 'plugin_action_links_' . UA_HPNP_BASENAME, array( $this, 'plugin_links' ) );
+	}
+
+	public static function t( $key ) {
+		$uk = ( function_exists( 'determine_locale' ) ? determine_locale() : get_locale() );
+		$is_uk = 0 === strpos( strtolower( $uk ), 'uk' );
+		$strings = array(
+			'Delivery with Nova Poshta' => 'Доставка Новою Поштою',
+			'Buy with delivery (Nova Poshta)' => 'Купити з доставкою (Нова Пошта)',
+			'Order delivery' => 'Оформлення доставки',
+			'Product' => 'Товар',
+			'Payment' => 'Оплата',
+			'Cash on delivery' => 'Накладений платіж (при отриманні)',
+			'Log in or register to order delivery and contact the seller.' => 'Увійдіть або зареєструйтеся, щоб оформити доставку та зв’язатися з продавцем.',
+			'Full name' => 'Прізвище, ім’я та по батькові',
+			'Phone number' => 'Номер телефону',
+			'City / settlement' => 'Місто / населений пункт',
+			'Start typing a city name...' => 'Почніть вводити назву міста...',
+			'Warehouse or parcel locker' => 'Відділення або поштомат',
+			'Choose a city first' => 'Спочатку оберіть місто',
+			'Enter warehouse number or street...' => 'Введіть номер відділення або вулицю...',
+			'Comment to seller (optional)' => 'Коментар продавцю (необов’язково)',
+			'For example: color, size or a convenient time to call' => 'Наприклад: колір, розмір або зручний час для дзвінка',
+			'Delivery and money transfer fees are paid by the recipient according to Nova Poshta rates.' => 'Вартість доставки та комісію за переказ коштів сплачує отримувач за тарифами Нової Пошти.',
+			'Confirm order' => 'Підтвердити замовлення',
+			'Processing...' => 'Оформлення...',
+			'Please select a city and warehouse from the suggestions.' => 'Будь ласка, оберіть місто та відділення зі списку.',
+			'Order placed. The seller has received the details.' => 'Замовлення оформлено. Продавець отримав дані.',
+			'Something went wrong. Please try again.' => 'Сталася помилка. Спробуйте ще раз.',
+			'Security check failed. Refresh the page.' => 'Перевірка безпеки не пройдена. Оновіть сторінку.',
+			'Please fill in all required fields.' => 'Будь ласка, заповніть усі обов’язкові поля.',
+			'You cannot order your own listing.' => 'Ви не можете замовити власне оголошення.',
+			'Listing not found.' => 'Оголошення не знайдено.',
+			'Nova Poshta API key' => 'API-ключ Нової Пошти',
+			'Save settings' => 'Зберегти налаштування',
+			'Get the API key in your Nova Poshta account: Settings → Security.' => 'Отримайте API-ключ в особистому кабінеті Нової Пошти: Налаштування → Безпека.',
+			'Payment / PRO' => 'Оплата / PRO',
+			'Payments are managed centrally by UA Project Manager → Pay Box.' => 'Оплата налаштовується централізовано в UA Project Manager → Pay Box.',
+			'Freemius payment is not configured yet.' => 'Оплату Freemius ще не налаштовано.',
+			'Privat Konvert is not configured yet.' => 'Приват Конверт ще не налаштовано.',
+			'Configure the service in UA Project Manager → Pay Box → Services.' => 'Налаштуйте послугу в UA Project Manager → Pay Box → Послуги.',
+			'Buy PRO with Freemius' => 'Купити PRO через Freemius',
+			'Pay via Privat Konvert' => 'Оплатити через Приват Конверт',
+			'Order' => 'Замовлення',
+			'Buyer' => 'Покупець',
+			'Seller' => 'Продавець',
+			'Recipient' => 'Отримувач',
+			'City' => 'Місто',
+			'Warehouse' => 'Відділення',
+			'Comment' => 'Коментар',
+			'Open plugin settings' => 'Налаштування плагіна',
+		);
+		if ( $is_uk ) {
+			return isset( $strings[ $key ] ) ? $strings[ $key ] : $key;
+		}
+		return $key;
+	}
+
+	public function register_order_type() {
+		register_post_type( 'ua_hpnp_order', array(
+			'labels' => array(
+				'name' => self::t( 'Order' ) . ' Nova Poshta',
+				'singular_name' => self::t( 'Order' ),
+				'menu_name' => self::t( 'Order' ) . ' NP',
+			),
+			'public' => false,
+			'show_ui' => true,
+			'show_in_rest' => false,
 			'capability_type' => 'post',
-			'supports'        => [ 'title' ],
-			'menu_icon'       => 'dashicons-car',
-		] );
+			'supports' => array( 'title' ),
+			'menu_icon' => 'dashicons-car',
+		) );
 	}
 
-	/**
-	 * 2. Налаштування API ключа Нової Пошти
-	 */
-	public function add_admin_settings_page() {
+	public function admin_menu() {
 		add_options_page(
-			'Доставка Нова Пошта (HivePress)',
-			'Доставка НП (HivePress)',
+			'UA HP Nova Poshta',
+			'UA HP Nova Poshta',
 			'manage_options',
-			'hp-np-settings',
-			[ $this, 'render_settings_page' ]
+			'ua-hp-nova-poshta',
+			array( $this, 'settings_page' )
 		);
 	}
 
 	public function register_settings() {
-		register_setting( 'hp_np_options_group', 'hp_np_api_key', 'sanitize_text_field' );
+		register_setting( 'ua_hpnp_settings', 'ua_hpnp_api_key', array(
+			'type' => 'string',
+			'sanitize_callback' => 'sanitize_text_field',
+			'default' => '',
+		) );
 	}
 
-	public function render_settings_page() {
+	public function settings_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
 		?>
 		<div class="wrap">
-			<h1>Налаштування доставки Новою Поштою для HivePress</h1>
-			<p>Для коректної роботи сповіщень у чат HivePress Messages, оформлення замовлення доступне лише авторизованим користувачам.</p>
+			<h1>UA HP Nova Poshta</h1>
+			<h2><?php echo esc_html( self::t( 'Nova Poshta API key' ) ); ?></h2>
 			<form method="post" action="options.php">
-				<?php settings_fields( 'hp_np_options_group' ); ?>
-				<table class="form-table">
-					<tr>
-						<th scope="row">API Ключ Нової Пошти</th>
-						<td>
-							<input type="text" name="hp_np_api_key" value="<?php echo esc_attr( get_option( 'hp_np_api_key' ) ); ?>" class="regular-text" />
-							<p class="description">Отримайте безкоштовний ключ в особистому кабінеті Нової Пошти (Налаштування -> Безпека -> Створити ключ).</p>
-						</td>
-					</tr>
-				</table>
-				<?php submit_button(); ?>
+				<?php settings_fields( 'ua_hpnp_settings' ); ?>
+				<table class="form-table"><tr>
+					<th scope="row"><label for="ua_hpnp_api_key"><?php echo esc_html( self::t( 'Nova Poshta API key' ) ); ?></label></th>
+					<td>
+						<input id="ua_hpnp_api_key" type="password" name="ua_hpnp_api_key" value="<?php echo esc_attr( get_option( 'ua_hpnp_api_key', '' ) ); ?>" class="regular-text" autocomplete="new-password">
+						<p class="description"><?php echo esc_html( self::t( 'Get the API key in your Nova Poshta account: Settings → Security.' ) ); ?></p>
+					</td>
+				</tr></table>
+				<?php submit_button( self::t( 'Save settings' ) ); ?>
 			</form>
+			<hr>
+			<h2><?php echo esc_html( self::t( 'Payment / PRO' ) ); ?></h2>
+			<p><?php echo esc_html( self::t( 'Payments are managed centrally by UA Project Manager → Pay Box.' ) ); ?></p>
+			<?php $this->render_payment_options(); ?>
 		</div>
 		<?php
 	}
 
-	/**
-	 * 3. Додавання кнопки на сторінку оголошення HivePress
-	 */
-	public function add_delivery_button_to_template( $template ) {
-		if ( ! function_exists( 'hivepress' ) ) {
-			return $template;
+	private function render_payment_options() {
+		$service = null;
+		if ( function_exists( '\\UAPM\\PayBox\\upb_get_service' ) ) {
+			$service = \\UAPM\\PayBox\\upb_get_service( UA_HPNP_SERVICE_SLUG );
 		}
-
-		// Не показуємо кнопку автору власного оголошення
-		if ( is_singular( 'hp_listing' ) && get_current_user_id() === (int) get_post_field( 'post_author', get_the_ID() ) ) {
-			return $template;
+		if ( ! is_array( $service ) ) {
+			echo '<p>' . esc_html( self::t( 'Configure the service in UA Project Manager → Pay Box → Services.' ) ) . '</p>';
+			return;
 		}
-
-		$template = hivepress()->template->merge_blocks(
-			$template,
-			[
-				'listing_actions_primary' => [
-					'blocks' => [
-						'hp_np_delivery_button' => [
-							'type'    => 'content',
-							'content' => '<button type="button" class="hp-button hp-button--primary button button-primary alt" style="width:100%; margin-top:10px; background-color:#e52e2e; border-color:#e52e2e;" data-component="modal" data-target="#hp_np_delivery_modal">Купити з доставкою (НП)</button>',
-							'_order'  => 15,
-						],
-					],
-				],
-			]
-		);
-
-		return $template;
+		$has_freemius = ! empty( $service['freemius_product_id'] ) && ! empty( $service['freemius_plan_id'] );
+		if ( $has_freemius && function_exists( '\\UAPM\\PayBox\\upb_buy_button' ) ) {
+			echo '<p>' . \\UAPM\\PayBox\\upb_buy_button( UA_HPNP_SERVICE_SLUG, self::t( 'Buy PRO with Freemius' ), 'ua-hpnp-pay-button' ) . '</p>';
+		} else {
+			echo '<p>' . esc_html( self::t( 'Freemius payment is not configured yet.' ) ) . '</p>';
+		}
+		$privat_url = '';
+		if ( ! empty( $service['privat_konvert_enabled'] ) && ! empty( $service['privat_konvert_url'] ) ) {
+			$privat_url = $service['privat_konvert_url'];
+		}
+		if ( $privat_url ) {
+			echo '<p><a class="button button-secondary" target="_blank" rel="noopener noreferrer" href="' . esc_url( $privat_url ) . '">' . esc_html( self::t( 'Pay via Privat Konvert' ) ) . '</a></p>';
+		} else {
+			echo '<p>' . esc_html( self::t( 'Privat Konvert is not configured yet.' ) ) . '</p>';
+		}
 	}
 
-	/**
-	 * Модальне вікно + JavaScript
-	 */
-	public function render_delivery_modal() {
+	public function register_paybox_service() {
+		if ( ! function_exists( '\\UAPM\\PayBox\\upb_register_service' ) ) {
+			return;
+		}
+		\\UAPM\\PayBox\\upb_register_service(
+			UA_HPNP_SERVICE_SLUG,
+			'UA HP Nova Poshta',
+			array( 'description' => 'Nova Poshta delivery integration for HivePress listings.' )
+		);
+	}
+
+	public function plugin_links( $links ) {
+		$url = admin_url( 'options-general.php?page=ua-hp-nova-poshta' );
+		array_unshift( $links, '<a href="' . esc_url( $url ) . '">' . esc_html( self::t( 'Open plugin settings' ) ) . '</a>' );
+		return $links;
+	}
+
+	public function enqueue_assets() {
 		if ( ! is_singular( 'hp_listing' ) ) {
 			return;
 		}
+		wp_register_script( 'ua-hpnp-front', '', array(), UA_HPNP_VERSION, true );
+		wp_enqueue_script( 'ua-hpnp-front' );
+		wp_add_inline_script( 'ua-hpnp-front', $this->frontend_js() );
+		wp_register_style( 'ua-hpnp-front', false, array(), UA_HPNP_VERSION );
+		wp_enqueue_style( 'ua-hpnp-front' );
+		wp_add_inline_style( 'ua-hpnp-front', '.ua-hpnp-modal{display:none;position:fixed;inset:0;z-index:999999;background:rgba(0,0,0,.65);overflow:auto;padding:30px 12px}.ua-hpnp-modal.is-open{display:block}.ua-hpnp-window{max-width:520px;margin:4vh auto;background:#fff;border-radius:8px;padding:24px;position:relative;color:#222}.ua-hpnp-window input,.ua-hpnp-window textarea{width:100%;box-sizing:border-box;margin-top:5px}.ua-hpnp-field{margin:0 0 14px;position:relative}.ua-hpnp-results{display:none;position:absolute;z-index:10;top:100%;left:0;right:0;max-height:190px;overflow:auto;background:#fff;border:1px solid #ccc;list-style:none;margin:0;padding:0}.ua-hpnp-results li{padding:9px 11px;cursor:pointer;border-bottom:1px solid #eee}.ua-hpnp-results li:hover{background:#f2f2f2}.ua-hpnp-close{position:absolute;right:12px;top:8px;border:0;background:none;font-size:26px;cursor:pointer}.ua-hpnp-submit{width:100%;min-height:42px}.ua-hpnp-message{display:none;padding:10px;margin:12px 0;border-radius:4px}.ua-hpnp-buy{width:100%;margin-top:10px}' );
+	}
 
-		$listing_id    = get_the_ID();
-		$listing_title = get_the_title( $listing_id );
-		$current_user  = wp_get_current_user();
+	private function frontend_js() {
+		$config = array(
+			'ajax' => admin_url( 'admin-ajax.php' ),
+			'nonce' => wp_create_nonce( 'ua_hpnp_front' ),
+			'texts' => array(
+				'select' => self::t( 'Please select a city and warehouse from the suggestions.' ),
+				'processing' => self::t( 'Processing...' ),
+				'confirm' => self::t( 'Confirm order' ),
+				'error' => self::t( 'Something went wrong. Please try again.' ),
+			),
+		);
+		return 'window.UAHPNP=' . wp_json_encode( $config ) . ';' . <<<'JS'
+document.addEventListener('DOMContentLoaded',function(){
+ const cfg=window.UAHPNP,modal=document.getElementById('ua-hpnp-modal');
+ if(!modal)return;
+ const form=document.getElementById('ua-hpnp-form'),city=document.getElementById('ua-hpnp-city'),cityRef=document.getElementById('ua-hpnp-city-ref'),cityName=document.getElementById('ua-hpnp-city-name'),cityList=document.getElementById('ua-hpnp-city-list'),wh=document.getElementById('ua-hpnp-wh'),whValue=document.getElementById('ua-hpnp-wh-value'),whList=document.getElementById('ua-hpnp-wh-list'),msg=document.getElementById('ua-hpnp-msg'),submit=document.getElementById('ua-hpnp-submit');
+ let warehouses=[],timer;
+ document.querySelectorAll('[data-ua-hpnp-open]').forEach(b=>b.addEventListener('click',()=>{modal.classList.add('is-open');modal.setAttribute('aria-hidden','false');}));
+ modal.querySelectorAll('[data-ua-hpnp-close]').forEach(b=>b.addEventListener('click',()=>{modal.classList.remove('is-open');modal.setAttribute('aria-hidden','true');}));
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')modal.classList.remove('is-open');});
+ function post(action,extra){const fd=new FormData();fd.append('action',action);fd.append('nonce',cfg.nonce);Object.keys(extra||{}).forEach(k=>fd.append(k,extra[k]));return fetch(cfg.ajax,{method:'POST',credentials:'same-origin',body:fd}).then(r=>r.json());}
+ function list(el,items,label,onPick){el.innerHTML='';items.forEach(item=>{const li=document.createElement('li');li.textContent=label(item);li.addEventListener('click',()=>onPick(item));el.appendChild(li);});el.style.display=items.length?'block':'none';}
+ city.addEventListener('input',()=>{clearTimeout(timer);cityRef.value='';cityName.value='';wh.value='';whValue.value='';wh.disabled=true;warehouses=[];if(city.value.trim().length<2){cityList.style.display='none';return;}timer=setTimeout(()=>post('ua_hpnp_cities',{query:city.value.trim()}).then(r=>{if(!r.success){cityList.style.display='none';return;}list(cityList,r.data,x=>x.Present||x.MainDescription,x=>{city.value=x.Present||x.MainDescription;cityName.value=city.value;cityRef.value=x.DeliveryCity;cityList.style.display='none';wh.disabled=true;wh.placeholder='Loading...';post('ua_hpnp_warehouses',{city_ref:cityRef.value}).then(w=>{warehouses=w.success?w.data:[];wh.disabled=!warehouses.length;wh.placeholder=warehouses.length?'Enter warehouse number or street...':'No warehouses found';});});}),300);});
+ wh.addEventListener('focus',()=>{if(warehouses.length)list(whList,warehouses.slice(0,60),x=>x.Description,x=>{wh.value=x.Description;whValue.value=x.Ref||x.Description;whList.style.display='none';});});
+ wh.addEventListener('input',()=>{whValue.value='';const q=wh.value.toLowerCase();const matches=warehouses.filter(x=>(x.Description||'').toLowerCase().includes(q)).slice(0,60);list(whList,matches,x=>x.Description,x=>{wh.value=x.Description;whValue.value=x.Ref||x.Description;whList.style.display='none';});});
+ document.addEventListener('click',e=>{if(!city.contains(e.target)&&!cityList.contains(e.target))cityList.style.display='none';if(!wh.contains(e.target)&&!whList.contains(e.target))whList.style.display='none';});
+ form.addEventListener('submit',e=>{e.preventDefault();if(!cityRef.value||!whValue.value){alert(cfg.texts.select);return;}submit.disabled=true;submit.textContent=cfg.texts.processing;msg.style.display='none';const data={};new FormData(form).forEach((v,k)=>data[k]=v);post('ua_hpnp_submit',data).then(r=>{msg.style.display='block';msg.style.background=r.success?'#e3f5e8':'#fde8e8';msg.textContent=r.data||cfg.texts.error;if(r.success){form.reset();warehouses=[];cityRef.value='';wh.disabled=true;submit.style.display='none';}else{submit.disabled=false;submit.textContent=cfg.texts.confirm;}}).catch(()=>{msg.style.display='block';msg.textContent=cfg.texts.error;submit.disabled=false;submit.textContent=cfg.texts.confirm;});});
+});
+JS;
+	}
+
+	public function add_listing_button( $template ) {
+		if ( ! function_exists( 'hivepress' ) || ! is_singular( 'hp_listing' ) ) {
+			return $template;
+		}
+		$listing_id = get_queried_object_id();
+		if ( ! $listing_id || (int) get_post_field( 'post_author', $listing_id ) === get_current_user_id() ) {
+			return $template;
+		}
+		return hivepress()->template->merge_blocks( $template, array(
+			'listing_actions_primary' => array(
+				'blocks' => array(
+					'ua_hpnp_delivery_button' => array(
+						'type' => 'content',
+						'content' => '<button type="button" class="hp-button hp-button--primary button button-primary ua-hpnp-buy" data-ua-hpnp-open="1">' . esc_html( self::t( 'Buy with delivery (Nova Poshta)' ) ) . '</button>',
+						'_order' => 15,
+					),
+				),
+			),
+		) );
+	}
+
+	public function render_modal() {
+		if ( ! is_singular( 'hp_listing' ) ) {
+			return;
+		}
+		$listing_id = get_queried_object_id();
+		if ( ! $listing_id || (int) get_post_field( 'post_author', $listing_id ) === get_current_user_id() ) {
+			return;
+		}
 		?>
-		<div id="hp_np_delivery_modal" class="hp-modal" data-component="modal">
-			<div class="hp-modal__window" style="max-width: 500px; padding: 25px;">
-				<h3 style="margin-top:0;">Оформлення доставки (Нова Пошта)</h3>
-				<p style="font-size: 14px; color: #666;">Товар: <strong><?php echo esc_html( $listing_title ); ?></strong><br>Оплата: <strong>Накладений платіж (при отриманні)</strong></p>
-
+		<div id="ua-hpnp-modal" class="ua-hpnp-modal" aria-hidden="true">
+			<div class="ua-hpnp-window" role="dialog" aria-modal="true" aria-labelledby="ua-hpnp-title">
+				<button type="button" class="ua-hpnp-close" data-ua-hpnp-close aria-label="Close">&times;</button>
+				<h2 id="ua-hpnp-title"><?php echo esc_html( self::t( 'Order delivery' ) ); ?></h2>
+				<p><?php echo esc_html( self::t( 'Product' ) ); ?>: <strong><?php echo esc_html( get_the_title( $listing_id ) ); ?></strong><br><?php echo esc_html( self::t( 'Payment' ) ); ?>: <strong><?php echo esc_html( self::t( 'Cash on delivery' ) ); ?></strong></p>
 				<?php if ( ! is_user_logged_in() ) : ?>
-					<div class="hp-form__messages hp-form__messages--error" style="display:block; margin-bottom:15px;">
-						Щоб оформити доставку та отримати сповіщення від продавця у чаті, будь ласка, <a href="#user_login_modal" data-component="modal">увійдіть або зареєструйтесь</a>.
-					</div>
+					<p><?php echo esc_html( self::t( 'Log in or register to order delivery and contact the seller.' ) ); ?> <a href="<?php echo esc_url( wp_login_url( get_permalink( $listing_id ) ) ); ?>"><?php echo esc_html( self::t( 'Log in or register to order delivery and contact the seller.' ) ); ?></a></p>
 				<?php else : ?>
-					<form id="hp-np-order-form" class="hp-form">
+					<form id="ua-hpnp-form">
 						<input type="hidden" name="listing_id" value="<?php echo esc_attr( $listing_id ); ?>">
-						<input type="hidden" name="nonce" value="<?php echo wp_create_nonce( 'hp_np_order_nonce' ); ?>">
-
-						<div class="hp-form__field" style="margin-bottom: 15px;">
-							<label class="hp-field__label">Прізвище, Ім'я та По батькові *</label>
-							<input type="text" name="customer_name" class="hp-field hp-field--text" required value="<?php echo esc_attr( trim( $current_user->last_name . ' ' . $current_user->first_name ) ); ?>" placeholder="Шевченко Тарас Григорович">
-						</div>
-
-						<div class="hp-form__field" style="margin-bottom: 15px;">
-							<label class="hp-field__label">Номер телефону *</label>
-							<input type="tel" name="customer_phone" class="hp-field hp-field--text" required placeholder="+380671234567">
-						</div>
-
-						<div class="hp-form__field" style="margin-bottom: 15px; position: relative;">
-							<label class="hp-field__label">Місто / Населений пункт *</label>
-							<input type="text" id="hp-np-city-input" class="hp-field hp-field--text" autocomplete="off" placeholder="Почніть вводити назву міста..." required>
-							<input type="hidden" name="city_ref" id="hp-np-city-ref" required>
-							<input type="hidden" name="city_name" id="hp-np-city-name">
-							<ul id="hp-np-city-results" style="display:none; position:absolute; z-index:9999; background:#fff; border:1px solid #ddd; width:100%; max-height:200px; overflow-y:auto; list-style:none; margin:0; padding:0; box-shadow:0 4px 6px rgba(0,0,0,0.1);"></ul>
-						</div>
-
-						<div class="hp-form__field" style="margin-bottom: 15px; position: relative;">
-							<label class="hp-field__label">Відділення або Поштомат *</label>
-							<input type="text" id="hp-np-warehouse-filter" class="hp-field hp-field--text" placeholder="Спочатку оберіть місто" disabled autocomplete="off">
-							<input type="hidden" name="warehouse_name" id="hp-np-warehouse-value" required>
-							<ul id="hp-np-warehouse-results" style="display:none; position:absolute; z-index:9999; background:#fff; border:1px solid #ddd; width:100%; max-height:200px; overflow-y:auto; list-style:none; margin:0; padding:0; box-shadow:0 4px 6px rgba(0,0,0,0.1);"></ul>
-						</div>
-
-						<div class="hp-form__field" style="margin-bottom: 15px;">
-							<label class="hp-field__label">Коментар продавцю (необов'язково)</label>
-							<textarea name="customer_note" class="hp-field hp-field--textarea" rows="2" placeholder="Наприклад: колір, розмір або зручний час для дзвінка"></textarea>
-						</div>
-
-						<p style="font-size: 12px; color: #777; margin-bottom: 15px;">
-							* Вартість доставки та комісію за переказ коштів (2% + 20 грн) сплачує отримувач за тарифами Нової Пошти.
-						</p>
-
-						<div id="hp-np-form-message" style="display:none; margin-bottom:15px; padding:10px; border-radius:4px;"></div>
-
-						<button type="submit" id="hp-np-submit-btn" class="hp-button hp-button--primary button button-primary" style="width:100%;">Підтвердити замовлення</button>
+						<div class="ua-hpnp-field"><label><?php echo esc_html( self::t( 'Full name' ) ); ?> *<input name="customer_name" required maxlength="190" value="<?php echo esc_attr( trim( wp_get_current_user()->last_name . ' ' . wp_get_current_user()->first_name ) ); ?>"></label></div>
+						<div class="ua-hpnp-field"><label><?php echo esc_html( self::t( 'Phone number' ) ); ?> *<input name="customer_phone" type="tel" required placeholder="+380671234567"></label></div>
+						<div class="ua-hpnp-field"><label><?php echo esc_html( self::t( 'City / settlement' ) ); ?> *<input id="ua-hpnp-city" autocomplete="off" required placeholder="<?php echo esc_attr( self::t( 'Start typing a city name...' ) ); ?>"></label><input type="hidden" name="city_ref" id="ua-hpnp-city-ref"><input type="hidden" name="city_name" id="ua-hpnp-city-name"><ul id="ua-hpnp-city-list" class="ua-hpnp-results"></ul></div>
+						<div class="ua-hpnp-field"><label><?php echo esc_html( self::t( 'Warehouse or parcel locker' ) ); ?> *<input id="ua-hpnp-wh" autocomplete="off" disabled placeholder="<?php echo esc_attr( self::t( 'Choose a city first' ) ); ?>"></label><input type="hidden" name="warehouse_ref" id="ua-hpnp-wh-value"><ul id="ua-hpnp-wh-list" class="ua-hpnp-results"></ul></div>
+						<div class="ua-hpnp-field"><label><?php echo esc_html( self::t( 'Comment to seller (optional)' ) ); ?><textarea name="customer_note" rows="3" maxlength="2000" placeholder="<?php echo esc_attr( self::t( 'For example: color, size or a convenient time to call' ) ); ?>"></textarea></label></div>
+						<p><small><?php echo esc_html( self::t( 'Delivery and money transfer fees are paid by the recipient according to Nova Poshta rates.' ) ); ?></small></p>
+						<div id="ua-hpnp-msg" class="ua-hpnp-message" role="status"></div>
+						<button id="ua-hpnp-submit" type="submit" class="button button-primary ua-hpnp-submit"><?php echo esc_html( self::t( 'Confirm order' ) ); ?></button>
 					</form>
 				<?php endif; ?>
 			</div>
 		</div>
+		<?php
+	}
 
-		<script>
-		document.addEventListener('DOMContentLoaded', function() {
-			const ajaxUrl = '<?php echo admin_url( 'admin-ajax.php' ); ?>';
-			const cityInput = document.getElementById('hp-np-city-input');
-			const cityResults = document.getElementById('hp-np-city-results');
-			const cityRefInput = document.getElementById('hp-np-city-ref');
-			const cityNameInput = document.getElementById('hp-np-city-name');
-			
-			const whFilter = document.getElementById('hp-np-warehouse-filter');
-			const whValue = document.getElementById('hp-np-warehouse-value');
-			const whResults = document.getElementById('hp-np-warehouse-results');
-			
-			const orderForm = document.getElementById('hp-np-order-form');
-			let allWarehouses = [];
+	private function np_request( $model, $method, $properties ) {
+		$key = trim( (string) get_option( 'ua_hpnp_api_key', '' ) );
+		if ( '' === $key ) {
+			return new WP_Error( 'ua_hpnp_no_api_key', 'Nova Poshta API key is not configured.' );
+		}
+		$response = wp_remote_post( 'https://api.novaposhta.ua/v2.0/json/', array(
+			'timeout' => 20,
+			'headers' => array( 'Content-Type' => 'application/json; charset=utf-8', 'Accept' => 'application/json' ),
+			'body' => wp_json_encode( array(
+				'apiKey' => $key,
+				'modelName' => $model,
+				'calledMethod' => $method,
+				'methodProperties' => $properties,
+			) ),
+		) );
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+		if ( 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
+			return new WP_Error( 'ua_hpnp_http_error', 'Nova Poshta API returned HTTP ' . (int) wp_remote_retrieve_response_code( $response ) . '.' );
+		}
+		$data = json_decode( wp_remote_retrieve_body( $response ), true );
+		if ( ! is_array( $data ) || empty( $data['success'] ) ) {
+			$message = ! empty( $data['errors'][0] ) ? sanitize_text_field( $data['errors'][0] ) : 'Nova Poshta API request failed.';
+			return new WP_Error( 'ua_hpnp_api_error', $message );
+		}
+		return isset( $data['data'] ) && is_array( $data['data'] ) ? $data['data'] : array();
+	}
 
-			if (!cityInput) return;
+	private function verify_ajax() {
+		if ( ! check_ajax_referer( 'ua_hpnp_front', 'nonce', false ) ) {
+			wp_send_json_error( self::t( 'Security check failed. Refresh the page.' ), 403 );
+		}
+		if ( ! is_user_logged_in() ) {
+			wp_send_json_error( self::t( 'Log in or register to order delivery and contact the seller.' ), 401 );
+		}
+	}
 
-			let searchTimeout;
+	public function ajax_cities() {
+		$this->verify_ajax();
+		$query = isset( $_POST['query'] ) ? sanitize_text_field( wp_unslash( $_POST['query'] ) ) : '';
+		if ( function_exists( 'mb_strlen' ) ? mb_strlen( $query ) < 2 : strlen( $query ) < 2 ) {
+			wp_send_json_success( array() );
+		}
+		$data = $this->np_request( 'Address', 'searchSettlements', array( 'CityName' => $query, 'Limit' => 15, 'Page' => 1 ) );
+		if ( is_wp_error( $data ) ) {
+			wp_send_json_error( $data->get_error_message(), 502 );
+		}
+		$results = array();
+		foreach ( $data as $group ) {
+			if ( ! empty( $group['Addresses'] ) && is_array( $group['Addresses'] ) ) {
+				$results = array_merge( $results, $group['Addresses'] );
+			}
+		}
+		wp_send_json_success( array_slice( $results, 0, 20 ) );
+	}
 
-			// Пошук міста
-			cityInput.addEventListener('input', function() {
-				clearTimeout(searchTimeout);
-				const query = this.value.trim();
-				cityRefInput.value = '';
-				whFilter.value = '';
-				whValue.value = '';
-				whFilter.placeholder = 'Спочатку оберіть місто';
-				whFilter.disabled = true;
-				whResults.style.display = 'none';
+	public function ajax_warehouses() {
+		$this->verify_ajax();
+		$city_ref = isset( $_POST['city_ref'] ) ? sanitize_text_field( wp_unslash( $_POST['city_ref'] ) ) : '';
+		if ( ! preg_match( '/^[a-f0-9-]{20,}$/i', $city_ref ) ) {
+			wp_send_json_error( 'Invalid city reference.', 400 );
+		}
+		$cache_key = 'ua_hpnp_wh_' . md5( $city_ref );
+		$cached = get_transient( $cache_key );
+		if ( false !== $cached ) {
+			wp_send_json_success( $cached );
+		}
+		$data = $this->np_request( 'Address', 'getWarehouses', array( 'CityRef' => $city_ref ) );
+		if ( is_wp_error( $data ) ) {
+			wp_send_json_error( $data->get_error_message(), 502 );
+		}
+		set_transient( $cache_key, $data, DAY_IN_SECONDS );
+		wp_send_json_success( $data );
+	}
 
-				if (query.length < 2) {
-					cityResults.style.display = 'none';
-					return;
-				}
+	public function ajax_submit() {
+		$this->verify_ajax();
+		$listing_id = isset( $_POST['listing_id'] ) ? absint( $_POST['listing_id'] ) : 0;
+		$name = isset( $_POST['customer_name'] ) ? sanitize_text_field( wp_unslash( $_POST['customer_name'] ) ) : '';
+		$phone = isset( $_POST['customer_phone'] ) ? preg_replace( '/[^0-9+()\- ]/', '', wp_unslash( $_POST['customer_phone'] ) ) : '';
+		$city_ref = isset( $_POST['city_ref'] ) ? sanitize_text_field( wp_unslash( $_POST['city_ref'] ) ) : '';
+		$city = isset( $_POST['city_name'] ) ? sanitize_text_field( wp_unslash( $_POST['city_name'] ) ) : '';
+		$warehouse_ref = isset( $_POST['warehouse_ref'] ) ? sanitize_text_field( wp_unslash( $_POST['warehouse_ref'] ) ) : '';
+		$note = isset( $_POST['customer_note'] ) ? sanitize_textarea_field( wp_unslash( $_POST['customer_note'] ) ) : '';
+		if ( ! $listing_id || '' === $name || strlen( preg_replace( '/\D/', '', $phone ) ) < 10 || ! $city_ref || '' === $city || ! $warehouse_ref ) {
+			wp_send_json_error( self::t( 'Please fill in all required fields.' ), 400 );
+		}
+		$listing = get_post( $listing_id );
+		if ( ! $listing || 'hp_listing' !== $listing->post_type || 'publish' !== $listing->post_status ) {
+			wp_send_json_error( self::t( 'Listing not found.' ), 404 );
+		}
+		$buyer_id = get_current_user_id();
+		$seller_id = (int) $listing->post_author;
+		if ( $buyer_id === $seller_id ) {
+			wp_send_json_error( self::t( 'You cannot order your own listing.' ), 403 );
+		}
+		$warehouse_name = $this->find_warehouse_name( $city_ref, $warehouse_ref );
+		if ( '' === $warehouse_name ) {
+			wp_send_json_error( 'The selected Nova Poshta warehouse could not be verified. Please select it again.', 400 );
+		}
+		$order_id = wp_insert_post( array(
+			'post_type' => 'ua_hpnp_order',
+			'post_status' => 'publish',
+			'post_author' => $buyer_id,
+			'post_title' => sprintf( 'NP %s — %s', wp_date( 'Y-m-d H:i' ), $listing->post_title ),
+		), true );
+		if ( is_wp_error( $order_id ) ) {
+			wp_send_json_error( 'Could not save the order.', 500 );
+		}
+		$meta = array(
+			'_ua_hpnp_listing_id' => $listing_id,
+			'_ua_hpnp_buyer_id' => $buyer_id,
+			'_ua_hpnp_seller_id' => $seller_id,
+			'_ua_hpnp_customer_name' => $name,
+			'_ua_hpnp_customer_phone' => $phone,
+			'_ua_hpnp_city_ref' => $city_ref,
+			'_ua_hpnp_city_name' => $city,
+			'_ua_hpnp_warehouse_ref' => $warehouse_ref,
+			'_ua_hpnp_warehouse_name' => $warehouse_name,
+			'_ua_hpnp_customer_note' => $note,
+		);
+		foreach ( $meta as $key => $value ) {
+			update_post_meta( $order_id, $key, $value );
+		}
+		$text = "📦 НОВЕ ЗАМОВЛЕННЯ — НОВА ПОШТА\n\n";
+		$text .= "Оголошення: " . $listing->post_title . "\n";
+		$text .= "Покупець: " . $name . "\nТелефон: " . $phone . "\n";
+		$text .= "Місто: " . $city . "\nВідділення: " . $warehouse_name . "\n";
+		if ( $note ) {
+			$text .= "Коментар: " . $note . "\n";
+		}
+		$this->send_hivepress_message( $buyer_id, $seller_id, $listing_id, $text );
+		$seller = get_userdata( $seller_id );
+		if ( $seller && is_email( $seller->user_email ) ) {
+			wp_mail(
+				$seller->user_email,
+				'Нове замовлення з доставкою Новою Поштою: ' . $listing->post_title,
+				$text . "\nПосилання на оголошення: " . get_permalink( $listing_id )
+			);
+		}
+		wp_send_json_success( self::t( 'Order placed. The seller has received the details.' ) );
+	}
 
-				searchTimeout = setTimeout(() => {
-					const formData = new FormData();
-					formData.append('action', 'hp_np_search_cities');
-					formData.append('query', query);
+	private function find_warehouse_name( $city_ref, $warehouse_ref ) {
+		$data = $this->np_request( 'Address', 'getWarehouses', array( 'CityRef' => $city_ref ) );
+		if ( is_wp_error( $data ) ) {
+			return '';
+		}
+		foreach ( $data as $warehouse ) {
+			if ( isset( $warehouse['Ref'] ) && hash_equals( (string) $warehouse['Ref'], (string) $warehouse_ref ) ) {
+				return sanitize_text_field( $warehouse['Description'] ?? '' );
+			}
+		}
+		return '';
+	}
 
-					fetch(ajaxUrl, { method: 'POST', body: formData })
-						.then(res => res.json())
-						.then(response => {
-							cityResults.innerHTML = '';
-Будьте обачні, використовуючи код.
-if (response.success && response.data.length > 0) {
-response.data.forEach(city => {
-const li = document.createElement('li');
-li.textContent = city.Present;
-li.style.cssText = 'padding:8px 12px; cursor:pointer; border-bottom:1px solid #eee; font-size:14px;';
-li.addEventListener('mouseover', () => li.style.background = '#f5f5f5');
-li.addEventListener('mouseout', () => li.style.background = '#fff');
-li.addEventListener('click', () => {
-cityInput.value = city.Present;
-cityNameInput.value = city.Present;
-cityRefInput.value = city.DeliveryCity;
-cityResults.style.display = 'none';
-loadWarehouses(city.DeliveryCity);
-});
-cityResults.appendChild(li);
-});
-cityResults.style.display = 'block';
-} else {
-cityResults.style.display = 'none';
+	private function send_hivepress_message( $buyer_id, $seller_id, $listing_id, $text ) {
+		if ( ! class_exists( '\\HivePress\\Models\\Message' ) ) {
+			return false;
+		}
+		try {
+			$message = ( new \\HivePress\\Models\\Message() )->fill( array(
+				'sender' => $buyer_id,
+				'recipient' => $seller_id,
+				'listing' => $listing_id,
+				'text' => $text,
+				'read' => 0,
+			) );
+			if ( is_object( $message ) && method_exists( $message, 'save' ) ) {
+				return (bool) $message->save();
+			}
+		} catch ( Throwable $e ) {
+			error_log( 'UA HP Nova Poshta message error: ' . $e->getMessage() );
+		}
+		return false;
+	}
 }
-});
-}, 300);
-});
-// Завантаження відділень міста
-function loadWarehouses(cityRef) {
-whFilter.placeholder = 'Завантаження відділень...';
-whFilter.disabled = true;
-const formData = new FormData();
-formData.append('action', 'hp_np_get_warehouses');
-formData.append('city_ref', cityRef);
-fetch(ajaxUrl, { method: 'POST', body: formData })
-.then(res => res.json())
-.then(response => {
-if (response.success && response.data.length > 0) {
-allWarehouses = response.data;
-whFilter.placeholder = 'Введіть номер відділення або вулицю...';
-whFilter.disabled = false;
-renderWarehouseList(allWarehouses);
-} else {
-whFilter.placeholder = 'Відділень не знайдено';
-}
-});
-}
-// Відображення та фільтрація відділень
-function renderWarehouseList(list) {
-whResults.innerHTML = '';
-list.slice(0, 50).forEach(wh => {
-const li = document.createElement('li');
-li.textContent = wh.Description;
-li.style.cssText = 'padding:8px 12px; cursor:pointer; border-bottom:1px solid #eee; font-size:13px;';
-li.addEventListener('mouseover', () => li.style.background = '#f5f5f5');
-li.addEventListener('mouseout', () => li.style.background = '#fff');
-li.addEventListener('click', () => {
-whFilter.value = wh.Description;
-whValue.value = wh.Description;
-whResults.style.display = 'none';
-});
-whResults.appendChild(li);
-});
-}
-whFilter.addEventListener('focus', () => {
-if (allWarehouses.length > 0) whResults.style.display = 'block';
-});
-whFilter.addEventListener('input', function() {
-whValue.value = '';
-const val = this.value.toLowerCase();
-const filtered = allWarehouses.filter(wh => wh.Description.toLowerCase().includes(val));
-renderWarehouseList(filtered);
-whResults.style.display = filtered.length > 0 ? 'block' : 'none';
-});
-// Закриття списків при кліку поза ними
-document.addEventListener('click', (e) => {
-if (!cityInput.contains(e.target) && !cityResults.contains(e.target)) cityResults.style.display = 'none';
-if (!whFilter.contains(e.target) && !whResults.contains(e.target)) whResults.style.display = 'none';
-});
-// Відправка форми
-if (orderForm) {
-orderForm.addEventListener('submit', function(e) {
-e.preventDefault();
-if (!cityRefInput.value || !whValue.value) {
-alert('Будь ласка, оберіть місто та відділення зі списку!');
-return;
-}
-const submitBtn = document.getElementById('hp-np-submit-btn');
-const msgBox = document.getElementById('hp-np-form-message');
-submitBtn.disabled = true;
-submitBtn.textContent = 'Оформлення...';
-const formData = new FormData(orderForm);
-formData.append('action', 'hp_np_submit_order');
-fetch(ajaxUrl, { method: 'POST', body: formData })
-.then(res => res.json())
-.then(response => {
-msgBox.style.display = 'block';
-if (response.success) {
-msgBox.style.background = '#d4edda';
-msgBox.style.color = '#155724';
-msgBox.textContent = response.data;
-orderForm.reset();
-submitBtn.style.display = 'none';
-} else {
-msgBox.style.background = '#f8d7da';
-msgBox.style.color = '#721c24';
-msgBox.textContent = response.data || 'Сталася помилка.';
-submitBtn.disabled = false;
-submitBtn.textContent = 'Підтвердити замовлення';
-}
-});
-});
-}
-});
 
-<?php
-}
-/**
-* 4. Запити до API Нової Пошти
-*/
-private function call_np_api( $model, $method, $properties ) {
-$api_key = get_option( 'hp_np_api_key' );
-if ( empty( $api_key ) ) {
-return false;
-}
-$response = wp_remote_post( 'novaposhta.ua', [
-'headers' => [ 'Content-Type' => 'application/json' ],
-'body'    => wp_json_encode( [
-'apiKey'           => $api_key,
-'modelName'        => $model,
-'calledMethod'     => $method,
-'methodProperties' => $properties,
-] ),
-'timeout' => 15,
-] );
-if ( is_wp_error( $response ) ) {
-return false;
-}
-$body = json_decode( wp_remote_retrieve_body( $response ), true );
-return ! empty( $body['success'] ) ? $body['data'] : false;
-}
-public function ajax_search_cities() {
-$query = isset( $_POST['query'] ) ? sanitize_text_field( $_POST['query'] ) : '';
-if ( mb_strlen( $query ) < 2 ) {
-wp_send_json_error();
-}
-$data = $this->call_np_api( 'Address', 'searchSettlements', [
-'CityName' => $query,
-'Limit'    => 15,
-'Page'     => 1,
-] );
-if ( $data && ! empty( $data['Addresses'] ) ) {
-wp_send_json_success( $data['Addresses'] );
-}
-wp_send_json_error();
-}
-public function ajax_get_warehouses() {
-$city_ref = isset( $_POST['city_ref'] ) ? sanitize_text_field( $_POST['city_ref'] ) : '';
-if ( empty( $city_ref ) ) {
-wp_send_json_error();
-}
-$cache_key = 'hp_np_wh_' . md5( $city_ref );
-$cached    = get_transient( $cache_key );
-if ( false !== $cached ) {
-wp_send_json_success( $cached );
-}
-$data = $this->call_np_api( 'Address', 'getWarehouses', [
-'CityRef' => $city_ref,
-] );
-if ( $data ) {
-set_transient( $cache_key, $data, DAY_IN_SECONDS );
-wp_send_json_success( $data );
-}
-wp_send_json_error();
-}
-/**
-* Обробка замовлення + інтеграція з HivePress Messages
-*/
-public function ajax_submit_order() {
-if ( ! isset( $_POST['nonce'] ) || ! wp_verify_nonce( $_POST['nonce'], 'hp_np_order_nonce' ) ) {
-wp_send_json_error( 'Помилка безпеки. Оновіть сторінку.' );
-}
-if ( ! is_user_logged_in() ) {
-wp_send_json_error( 'Необхідно увійти в акаунт.' );
-}
-$listing_id     = absint( $_POST['listing_id'] );
-$customer_name  = sanitize_text_field( $_POST['customer_name'] );
-$customer_phone = sanitize_text_field( $_POST['customer_phone'] );
-$city_name      = sanitize_text_field( $_POST['city_name'] );
-$warehouse_name = sanitize_text_field( $_POST['warehouse_name'] );
-$customer_note  = sanitize_textarea_field( $_POST['customer_note'] );
-if ( ! $listing_id || empty( $customer_name ) || empty( $customer_phone ) || empty( $city_name ) || empty( $warehouse_name ) ) {
-wp_send_json_error( 'Будь ласка, заповніть усі обов’язкові поля.' );
-}
-$listing = get_post( $listing_id );
-if ( ! $listing || 'hp_listing' !== $listing->post_type ) {
-wp_send_json_error( 'Оголошення не знайдено.' );
-}
-$buyer_id  = get_current_user_id();
-$seller_id = (int) $listing->post_author;
-if ( $buyer_id === $seller_id ) {
-wp_send_json_error( 'Ви не можете замовити власне оголошення.' );
-}
-// Створюємо запис замовлення в адмінці
-$order_id = wp_insert_post( [
-'post_type'   => 'hp_np_order',
-'post_title'  => sprintf( 'Замовлення #%s — %s', time(), $listing->post_title ),
-'post_status' => 'publish',
-'post_author' => $buyer_id,
-] );
-if ( is_wp_error( $order_id ) ) {
-wp_send_json_error( 'Не вдалося зберегти замовлення.' );
-}
-update_post_meta( $order_id, '_listing_id', $listing_id );
-update_post_meta( $order_id, '_seller_id', $seller_id );
-update_post_meta( $order_id, '_customer_name', $customer_name );
-update_post_meta( $order_id, '_customer_phone', $customer_phone );
-update_post_meta( $order_id, '_city_name', $city_name );
-update_post_meta( $order_id, '_warehouse_name', $warehouse_name );
-update_post_meta( $order_id, '_customer_note', $customer_note );
-// Формуємо текст замовлення
-$order_text = "📦 НОВЕ ЗАМОВЛЕННЯ (Доставка Новою Поштою — накладений платіж)\n\n";
-$order_text .= "Оголошення: " . $listing->post_title . "\n";
-$order_text .= "Отримувач: " . $customer_name . "\n";
-$order_text .= "Телефон: " . $customer_phone . "\n";
-$order_text .= "Місто: " . $city_name . "\n";
-$order_text .= "Відділення: " . $warehouse_name . "\n";
-if ( $customer_note ) {
-$order_text .= "Коментар: " . $customer_note . "\n";
-}
-// Відправляємо повідомлення в чат HivePress Messages
-if ( class_exists( '\HivePress\Models\Message' ) ) {
-$message = ( new \HivePress\Models\Message() )->fill( [
-'sender'    => $buyer_id,
-'recipient' => $seller_id,
-'listing'   => $listing_id,
-'text'      => $order_text,
-'read'      => 0,
-] );
-$message->save();
-}
-// Дублюємо на email продавця
-$seller = get_userdata( $seller_id );
-if ( $seller && ! empty( $seller->user_email ) ) {
-$subject = 'Нове замовлення з доставкою (Нова Пошта): ' . $listing->post_title;
-$email_body = $order_text . "\nПосилання на товар: " . get_permalink( $listing_id ) . "\n\nБудь ласка, створіть ТТН у додатку Нової Пошти та надішліть номер накладної покупцю у відповідь на повідомлення на сайті.";
-wp_mail( $seller->user_email, $subject, $email_body );
-}
-wp_send_json_success( 'Замовлення оформлено! Дані для відправки надіслано продавцю в особисті повідомлення на сайті та на пошту.' );
-}
-/**
-* 5. Відображення деталей замовлення в адмінці WordPress
-*/
-public function add_order_meta_boxes() {
-add_meta_box(
-'hp_np_order_details',
-'Деталі доставки (Нова Пошта)',
-[ $this, 'render_order_meta_box' ],
-'hp_np_order',
-'normal',
-'high'
-);
-}
-public function render_order_meta_box( $post ) {
-$listing_id = get_post_meta( $post->ID, '_listing_id', true );
-$seller_id  = get_post_meta( $post->ID, '_seller_id', true );
-$seller     = get_userdata( $seller_id );
-?>
+final class UA_HPNP_GitHub_Updater {
+	const CACHE_KEY = 'ua_hpnp_latest_release';
+	const CACHE_TTL = 900;
 
-Оголошення:
-	<?php echo esc_html( get_the_title( $listing_id ) ); ?>
-Продавець:
-	<?php echo $seller ? esc_html( $seller->display_name . ' (' . $seller->user_email . ')' ) : 'Невідомо'; ?>
-Отримувач (ПІБ):
-	<?php echo esc_html( get_post_meta( $post->ID, '_customer_name', true ) ); ?>
-Телефон отримувача:
-	<?php echo esc_html( get_post_meta( $post->ID, '_customer_phone', true ) ); ?>
-Місто:
-	<?php echo esc_html( get_post_meta( $post->ID, '_city_name', true ) ); ?>
-Відділення:
-	<?php echo esc_html( get_post_meta( $post->ID, '_warehouse_name', true ) ); ?>
-Коментар:
-	<?php echo esc_html( get_post_meta( $post->ID, '_customer_note', true ) ); ?>
+	public static function init() {
+		add_filter( 'update_plugins_github.com', array( __CLASS__, 'native_update' ), 10, 4 );
+		add_filter( 'pre_set_site_transient_update_plugins', array( __CLASS__, 'legacy_update' ) );
+		add_filter( 'upgrader_source_selection', array( __CLASS__, 'fix_directory' ), 10, 4 );
+		add_action( 'upgrader_process_complete', array( __CLASS__, 'clear_cache' ), 10, 2 );
+	}
 
-<?php
+	private static function release( $force = false ) {
+		$cached = get_transient( self::CACHE_KEY );
+		if ( ! $force && is_array( $cached ) && ! empty( $cached['tag_name'] ) ) {
+			return $cached;
+		}
+		$url = 'https://api.github.com/repos/' . UA_HPNP_REPOSITORY . '/releases/latest';
+		$response = wp_remote_get( $url, array(
+			'timeout' => 15,
+			'redirection' => 3,
+			'headers' => array( 'Accept' => 'application/vnd.github+json', 'User-Agent' => 'UA-HP-Nova-Poshta/' . UA_HPNP_VERSION ),
+		) );
+		if ( is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
+			return false;
+		}
+		$data = json_decode( wp_remote_retrieve_body( $response ), true );
+		if ( ! is_array( $data ) || empty( $data['tag_name'] ) || ! empty( $data['draft'] ) || ! empty( $data['prerelease'] ) ) {
+			return false;
+		}
+		set_transient( self::CACHE_KEY, $data, self::CACHE_TTL );
+		return $data;
+	}
+
+	private static function build_update( $plugin_file, $plugin_data, $release ) {
+		$version = ltrim( sanitize_text_field( $release['tag_name'] ), 'vV' );
+		if ( ! preg_match( '/^\d+(?:\.\d+){1,2}$/', $version ) || ! version_compare( $version, UA_HPNP_VERSION, '>' ) ) {
+			return false;
+		}
+		$package = 'https://github.com/' . UA_HPNP_REPOSITORY . '/releases/latest/download/ua-hp-nova-poshta.zip';
+		return (object) array(
+			'id' => 'https://github.com/' . UA_HPNP_REPOSITORY,
+			'slug' => 'ua-hp-nova-poshta',
+			'plugin' => $plugin_file,
+			'new_version' => $version,
+			'version' => $version,
+			'url' => 'https://github.com/' . UA_HPNP_REPOSITORY . '/releases/latest',
+			'package' => $package,
+			'requires' => '6.0',
+			'requires_php' => '7.4',
+		);
+	}
+
+	public static function native_update( $update, $plugin_data, $plugin_file, $locales = array() ) {
+		$uri = isset( $plugin_data['UpdateURI'] ) ? (string) $plugin_data['UpdateURI'] : '';
+		if ( false === strpos( $uri, 'github.com/' . UA_HPNP_REPOSITORY ) ) {
+			return $update;
+		}
+		$release = self::release();
+		if ( ! $release ) {
+			return $update;
+		}
+		$version = ltrim( sanitize_text_field( $release['tag_name'] ), 'vV' );
+		if ( ! version_compare( $version, UA_HPNP_VERSION, '>' ) ) {
+			return false;
+		}
+		return self::build_update( $plugin_file, $plugin_data, $release ) ?: $update;
+	}
+
+	public static function legacy_update( $transient ) {
+		if ( ! is_object( $transient ) || empty( $transient->checked ) || ! is_array( $transient->checked ) ) {
+			return $transient;
+		}
+		$release = self::release();
+		if ( ! $release || ! version_compare( ltrim( (string) $release['tag_name'], 'vV' ), UA_HPNP_VERSION, '>' ) ) {
+			return $transient;
+		}
+		$update = self::build_update( UA_HPNP_BASENAME, array(), $release );
+		if ( $update ) {
+			if ( ! isset( $transient->response ) || ! is_array( $transient->response ) ) {
+				$transient->response = array();
+			}
+			$transient->response[ UA_HPNP_BASENAME ] = $update;
+		}
+		return $transient;
+	}
+
+	public static function fix_directory( $source, $remote_source, $upgrader, $hook_extra ) {
+		if ( empty( $hook_extra['plugin'] ) || UA_HPNP_BASENAME !== $hook_extra['plugin'] ) {
+			return $source;
+		}
+		global $wp_filesystem;
+		$target = trailingslashit( $remote_source ) . 'ua-hp-nova-poshta/';
+		if ( untrailingslashit( $source ) !== untrailingslashit( $target ) && $wp_filesystem && $wp_filesystem->move( $source, $target, true ) ) {
+			return $target;
+		}
+		return $source;
+	}
+
+	public static function clear_cache( $upgrader, $options ) {
+		if ( ! empty( $options['action'] ) && 'update' === $options['action'] && ( empty( $options['type'] ) || 'plugin' === $options['type'] ) ) {
+			delete_transient( self::CACHE_KEY );
+			delete_site_transient( 'update_plugins' );
+		}
+	}
 }
-}
-new HP_Nova_Poshta_Delivery();
+
+UA_HP_Nova_Poshta::instance();
+UA_HPNP_GitHub_Updater::init();
