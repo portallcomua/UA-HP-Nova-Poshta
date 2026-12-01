@@ -3,8 +3,8 @@
  * Plugin Name: UA HP Nova Poshta
  * Plugin URI: https://uaserver.pp.ua/
  * Update URI: https://github.com/portallcomua/UA-HP-Nova-Poshta
- * Description: Nova Poshta delivery checkout for HivePress listings with cash on delivery.
- * Version: 1.3.0
+ * Description: Person-to-person Nova Poshta delivery requests for HivePress listings.
+ * Version: 1.3.1
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: UAServer
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'UA_HPNP_VERSION', '1.3.0' );
+define( 'UA_HPNP_VERSION', '1.3.1' );
 define( 'UA_HPNP_FILE', __FILE__ );
 define( 'UA_HPNP_BASENAME', plugin_basename( __FILE__ ) );
 define( 'UA_HPNP_REPOSITORY', 'portallcomua/UA-HP-Nova-Poshta' );
@@ -62,7 +62,7 @@ final class UA_HP_Nova_Poshta {
 			'Order delivery' => 'Оформлення доставки',
 			'Product' => 'Товар',
 			'Payment' => 'Оплата',
-			'Cash on delivery' => 'Накладений платіж (при отриманні)',
+			'Payment terms are agreed directly between buyer and seller.' => 'Умови оплати товару, доставки та післяплати покупець і продавець узгоджують самостійно.',
 			'Log in or register to order delivery and contact the seller.' => 'Увійдіть або зареєструйтеся, щоб оформити доставку та зв’язатися з продавцем.',
 			'Full name' => 'Прізвище, ім’я та по батькові',
 			'Phone number' => 'Номер телефону',
@@ -85,7 +85,7 @@ final class UA_HP_Nova_Poshta {
 			'Enter warehouse number or street...' => 'Введіть номер відділення або вулицю...',
 			'Comment to seller (optional)' => 'Коментар продавцю (необов’язково)',
 			'For example: color, size or a convenient time to call' => 'Наприклад: колір, розмір або зручний час для дзвінка',
-			'Delivery and money transfer fees are paid by the recipient according to Nova Poshta rates.' => 'Вартість доставки та комісію за переказ коштів сплачує отримувач за тарифами Нової Пошти.',
+			'The buyer and seller agree directly on item payment, delivery charges and cash-on-delivery terms.' => 'Умови оплати товару, доставки та післяплати покупець і продавець узгоджують самостійно.',
 			'Confirm order' => 'Підтвердити замовлення',
 			'Processing...' => 'Оформлення...',
 			'Please select a city and warehouse from the suggestions.' => 'Будь ласка, оберіть місто та відділення зі списку.',
@@ -367,7 +367,7 @@ JS;
 			<div class="ua-hpnp-window" role="dialog" aria-modal="true" aria-labelledby="ua-hpnp-title">
 				<button type="button" class="ua-hpnp-close" data-ua-hpnp-close aria-label="Close">&times;</button>
 				<h2 id="ua-hpnp-title"><?php echo esc_html( self::t( 'Order delivery' ) ); ?></h2>
-				<p><?php echo esc_html( self::t( 'Product' ) ); ?>: <strong><?php echo esc_html( get_the_title( $listing_id ) ); ?></strong><br><?php echo esc_html( self::t( 'Payment' ) ); ?>: <strong><?php echo esc_html( self::t( 'Cash on delivery' ) ); ?></strong></p>
+				<p><?php echo esc_html( self::t( 'Product' ) ); ?>: <strong><?php echo esc_html( get_the_title( $listing_id ) ); ?></strong><br><?php echo esc_html( self::t( 'Payment terms are agreed directly between buyer and seller.' ) ); ?></p>
 				<?php if ( ! is_user_logged_in() ) : ?>
 					<p><?php echo esc_html( self::t( 'Log in or register to order delivery and contact the seller.' ) ); ?> <a href="<?php echo esc_url( wp_login_url( get_permalink( $listing_id ) ) ); ?>"><?php echo esc_html( self::t( 'Log in or register to order delivery and contact the seller.' ) ); ?></a></p>
 				<?php else : ?>
@@ -380,7 +380,7 @@ JS;
 						<div class="ua-hpnp-field" id="ua-hpnp-wh-wrap"><label><?php echo esc_html( self::t( 'Warehouse or parcel locker' ) ); ?> *<input id="ua-hpnp-wh" autocomplete="off" disabled placeholder="<?php echo esc_attr( self::t( 'Choose a city first' ) ); ?>"></label><input type="hidden" name="warehouse_ref" id="ua-hpnp-wh-value"><ul id="ua-hpnp-wh-list" class="ua-hpnp-results"></ul></div>
 						<div id="ua-hpnp-address-wrap" style="display:none"><div class="ua-hpnp-field"><label><?php echo esc_html( self::t( 'Street' ) ); ?> *<input id="ua-hpnp-street" name="street_name" autocomplete="off" placeholder="<?php echo esc_attr( self::t( 'Start typing a street name...' ) ); ?>"></label><input type="hidden" name="street_ref" id="ua-hpnp-street-ref"><ul id="ua-hpnp-street-list" class="ua-hpnp-results"></ul></div><div class="ua-hpnp-field"><label><?php echo esc_html( self::t( 'Building number' ) ); ?> *<input name="building" required maxlength="30"></label></div><div class="ua-hpnp-field"><label><?php echo esc_html( self::t( 'Apartment (optional)' ) ); ?><input name="apartment" maxlength="30"></label></div></div>
 						<div class="ua-hpnp-field"><label><?php echo esc_html( self::t( 'Comment to seller (optional)' ) ); ?><textarea name="customer_note" rows="3" maxlength="2000" placeholder="<?php echo esc_attr( self::t( 'For example: color, size or a convenient time to call' ) ); ?>"></textarea></label></div>
-						<p><small><?php echo esc_html( self::t( 'Delivery and money transfer fees are paid by the recipient according to Nova Poshta rates.' ) ); ?></small></p>
+						<p><small><?php echo esc_html( self::t( 'The buyer and seller agree directly on item payment, delivery charges and cash-on-delivery terms.' ) ); ?></small></p>
 						<div id="ua-hpnp-msg" class="ua-hpnp-message" role="status"></div>
 						<button id="ua-hpnp-submit" type="submit" class="button button-primary ua-hpnp-submit"><?php echo esc_html( self::t( 'Confirm order' ) ); ?></button>
 					</form>
@@ -517,7 +517,7 @@ JS;
 		$warehouse_name = '';
 		$street_name = '';
 		if ( 'address' === $delivery_type ) {
-			if ( ! $this->site_is_pro() || ! $street_ref || '' === $building ) {
+			if ( ! $this->site_is_pro() || ! $street_ref || '' === $street_query || '' === $building ) {
 				wp_send_json_error( self::t( 'PRO required for this delivery type.' ), 403 );
 			}
 			$street_name = $this->find_street_name( $city_ref, $street_ref, $street_query );
