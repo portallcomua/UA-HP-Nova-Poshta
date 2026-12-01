@@ -1,6 +1,16 @@
 # UA HP Nova Poshta
 
-WordPress integration for HivePress listings. Buyers can submit a Nova Poshta cash-on-delivery delivery request from a listing page. The plugin stores the request in WordPress, sends the seller a HivePress message when HivePress Messages is available, and emails the seller.
+WordPress / HivePress integration for person-to-person delivery requests through Nova Poshta.
+
+## What it does
+
+- Adds a delivery order button to HivePress listing pages.
+- Buyer selects a Nova Poshta settlement from live API suggestions.
+- Free mode supports delivery to a Nova Poshta branch.
+- Lifetime PRO unlocks parcel lockers and courier delivery to a street address.
+- Branches, parcel lockers, streets and settlements are selected from Nova Poshta API data; selected references are verified server-side.
+- Stores the request in WordPress admin and sends details to the seller through HivePress Messages (when available) and email.
+- Does not sell goods, collect payment for the item, calculate marketplace commissions, or create an electronic waybill / TTN. The seller sends the parcel independently.
 
 ## Requirements
 
@@ -11,19 +21,28 @@ WordPress integration for HivePress listings. Buyers can submit a Nova Poshta ca
 
 ## Installation
 
-1. Install and activate the ZIP from WordPress → Plugins → Add New → Upload Plugin.
+1. Upload and activate the ZIP from WordPress → Plugins → Add New → Upload Plugin.
 2. Open Settings → UA HP Nova Poshta.
 3. Add the Nova Poshta API key.
 4. Make sure HivePress is active.
-5. On a public listing page, the buyer can use the delivery button. The buyer must be signed in.
+5. On a public listing page, the buyer must be signed in to submit a delivery request.
 
-## Orders
+## Delivery flow
 
-Requests are stored in the WordPress admin under **Order NP**. The seller receives the order details through HivePress Messages (if available) and email. This plugin creates a delivery request; it does not create a Nova Poshta shipment or a TTN automatically.
+1. Buyer and seller agree on the item through HivePress Messages.
+2. Buyer clicks the Nova Poshta delivery button on the listing.
+3. Buyer enters recipient name and phone number, selects a settlement, then chooses a branch, parcel locker (PRO), or courier street address (PRO).
+4. The request is saved and sent to the seller. The seller creates the shipment independently in Nova Poshta.
 
-## Payments / PRO
+## PRO and payments
 
-The plugin registers the service slug `ua-hp-nova-poshta` in the embedded UA Project Manager Pay Box when that integration is available. Configure Freemius and Privat Konvert in **UA Project Manager → Pay Box → Services**. Product IDs, plan IDs, API secrets, prices and payment settings remain in UA Project Manager; they are not duplicated in this plugin.
+The plugin registers service slug `ua-hp-nova-poshta` in UA Project Manager → Pay Box.
+
+Recommended price: **$19.99 one-time payment for one website**. Configure the Freemius product and one-time lifetime plan in UA Project Manager → Pay Box → Services. Set the service duration to `9999` days (unlimited) and use a non-recurring / lifetime Freemius plan. The UA Project Manager webhook activates PRO after confirmed Freemius payment.
+
+Privat Konvert remains a manual-confirmation payment option. Set its access term to `9999` days and activate the buyer in UA Project Manager after checking the transfer.
+
+The lifetime entitlement is site-wide: the plugin checks PRO status for administrator accounts on the WordPress site. Product IDs, plan IDs, secrets and payment settings are managed centrally in UA Project Manager and are not stored in this plugin.
 
 ## Languages
 
@@ -37,6 +56,6 @@ The plugin checks the latest GitHub Release and supports WordPress plugin auto-u
 
 To publish a new version, update the `Version` header and `UA_HPNP_VERSION` constant in `ua-hp-nova-poshta.php` to the same new version, then push to `main`. GitHub Actions validates PHP syntax, builds the ZIP and publishes the release automatically.
 
-## Important
+## Security and privacy
 
-Nova Poshta API credentials are stored in the WordPress options table. Use HTTPS on the website and restrict administrator access. Cash-on-delivery terms, shipping price and transfer fees are determined by Nova Poshta.
+Nova Poshta API credentials are stored in the WordPress options table. API calls are proxied through the WordPress server. Use HTTPS and restrict administrator access. Recipient name, phone and delivery details are stored with the delivery request and sent to the seller.
