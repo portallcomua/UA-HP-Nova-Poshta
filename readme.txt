@@ -4,17 +4,19 @@ Tags: hivepress, nova-poshta, delivery, shipping
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Nova Poshta cash-on-delivery delivery requests on HivePress listing pages.
+Person-to-person Nova Poshta delivery requests on HivePress listing pages.
 
 == Description ==
 
-Adds a delivery request form to HivePress listing pages. Requests are stored in WordPress and sent to the seller through HivePress Messages (when available) and email.
+Adds a delivery request form to HivePress listings. Buyers select settlements and delivery addresses from Nova Poshta API suggestions. Free mode supports branches. Lifetime PRO unlocks parcel lockers and courier delivery to a street address. Requests are stored in WordPress and sent to the seller through HivePress Messages (when available) and email.
 
-The plugin supports Ukrainian and English and integrates with UA Project Manager Pay Box for Freemius and Privat Konvert payment links.
+The plugin does not process item payments and does not create TTN / electronic waybills. The seller sends the parcel independently.
+
+Integrates with UA Project Manager Pay Box for Freemius and Privat Konvert payments.
 
 == Installation ==
 
@@ -22,12 +24,19 @@ The plugin supports Ukrainian and English and integrates with UA Project Manager
 2. Open Settings > UA HP Nova Poshta.
 3. Enter your Nova Poshta API key.
 4. Activate HivePress.
+5. Configure the product, one-time lifetime Freemius plan and payment methods in UA Project Manager > Pay Box > Services.
+
+== PRO ==
+
+Recommended price: $19.99 one-time for one website. Configure the Freemius plan as a one-time lifetime purchase and set the UA Project Manager service duration to 9999 days. Freemius payment is activated automatically after webhook confirmation. Privat Konvert requires manual payment confirmation in UA Project Manager.
 
 == Changelog ==
 
-= 1.2.0 =
-* Rebuilt the plugin structure and Nova Poshta API requests.
-* Added AJAX nonce checks, server-side warehouse validation and order validation.
-* Added UA Project Manager Pay Box service registration and payment links.
-* Added GitHub release auto-updates and automatic release workflow.
-* Added Ukrainian and English interface strings.
+= 1.3.0 =
+* Added Nova Poshta street search and courier address delivery.
+* Added parcel locker selection.
+* Added lifetime PRO entitlement via UA Project Manager Pay Box.
+* Added site-wide PRO checks for WordPress administrators.
+* Kept branch delivery available in Free.
+* Clarified person-to-person delivery workflow; no TTN creation.
+* Fixed Pay Box checkout integration to use the supported frontend asset loader.
