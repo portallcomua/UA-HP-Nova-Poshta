@@ -36,6 +36,7 @@ final class UA_HP_Nova_Poshta {
 
 	private function __construct() {
 		add_action( 'init', array( $this, 'register_order_type' ) );
+		add_action( 'add_meta_boxes', array( $this, 'add_order_meta_box' ) );
 		add_action( 'admin_menu', array( $this, 'admin_menu' ) );
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
 		add_action( 'plugins_loaded', array( $this, 'register_paybox_service' ), 30 );
@@ -119,6 +120,40 @@ final class UA_HP_Nova_Poshta {
 			'supports' => array( 'title' ),
 			'menu_icon' => 'dashicons-car',
 		) );
+	}
+
+	public function add_order_meta_box() {
+		add_meta_box(
+			'ua_hpnp_order_details',
+			'Nova Poshta delivery details',
+			array( $this, 'render_order_meta_box' ),
+			'ua_hpnp_order',
+			'normal',
+			'high'
+		);
+	}
+
+	public function render_order_meta_box( $post ) {
+		$listing_id = absint( get_post_meta( $post->ID, '_ua_hpnp_listing_id', true ) );
+		$buyer_id = absint( get_post_meta( $post->ID, '_ua_hpnp_buyer_id', true ) );
+		$seller_id = absint( get_post_meta( $post->ID, '_ua_hpnp_seller_id', true ) );
+		$buyer = get_userdata( $buyer_id );
+		$seller = get_userdata( $seller_id );
+		$rows = array(
+			'Listing' => $listing_id ? get_the_title( $listing_id ) : '',
+			'Buyer' => $buyer ? $buyer->display_name . ' (' . $buyer->user_email . ')' : '',
+			'Seller' => $seller ? $seller->display_name . ' (' . $seller->user_email . ')' : '',
+			'Recipient' => get_post_meta( $post->ID, '_ua_hpnp_customer_name', true ),
+			'Phone number' => get_post_meta( $post->ID, '_ua_hpnp_customer_phone', true ),
+			'City' => get_post_meta( $post->ID, '_ua_hpnp_city_name', true ),
+			'Warehouse' => get_post_meta( $post->ID, '_ua_hpnp_warehouse_name', true ),
+			'Comment' => get_post_meta( $post->ID, '_ua_hpnp_customer_note', true ),
+		);
+		echo '<table class="widefat striped"><tbody>';
+		foreach ( $rows as $label => $value ) {
+			echo '<tr><th style="width:180px">' . esc_html( self::t( $label ) ) . '</th><td>' . nl2br( esc_html( (string) $value ) ) . '</td></tr>';
+		}
+		echo '</tbody></table>';
 	}
 
 	public function admin_menu() {
