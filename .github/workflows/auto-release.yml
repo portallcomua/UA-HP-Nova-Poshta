@@ -1,0 +1,91 @@
+name: Automatic plugin release
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'ua-hp-nova-poshta.php'
+      - 'README.md'
+      - 'readme.txt'
+      - '.github/workflows/auto-release.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          coverage: none
+
+      - name: Validate PHP syntax
+        run: php -l ua-hp-nova-poshta.php
+
+      - name: Read plugin version
+        id: meta
+        shell: bash
+        run: |
+          VERSION=$(php -r '$s=file_get_contents("ua-hp-nova-poshta.php"); preg_match("/Version:\\s*([0-9.]+)/", $s, $m); echo $m[1] ?? "";')
+          test -n "$VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Check release tag
+        id: release_check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          if gh release view "${{ steps.meta.outputs.tag }}" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Release already exists; bump the plugin Version header for a new release."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build installable ZIP
+        if: steps.release_check.outputs.exists == 'false'
+        shell: bash
+        run: |
+          set -e
+          mkdir -p build/ua-hp-nova-poshta
+          cp ua-hp-nova-poshta.php README.md readme.txt build/ua-hp-nova-poshta/
+          cd build
+          zip -qr ../ua-hp-nova-poshta.zip ua-hp-nova-poshta
+          unzip -t ../ua-hp-nova-poshta.zip
+
+      - name: Publish GitHub release
+        if: steps.release_check.outputs.exists == 'false'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          target_commitish: main
+          name: UA HP Nova Poshta ${{ steps.meta.outputs.version }}
+          body: |
+            UA HP Nova Poshta ${{ steps.meta.outputs.version }}
+
+            Automatically built WordPress plugin ZIP.
+            PHP syntax and ZIP integrity checks passed.
+          files: ua-hp-nova-poshta.zip
+          make_latest: true
+          overwrite_files: true
+
+      - name: Upload workflow artifact
+        if: steps.release_check.outputs.exists == 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ua-hp-nova-poshta-${{ steps.meta.outputs.version }}
+          path: ua-hp-nova-poshta.zip
+          if-no-files-found: error
+          retention-days: 14
