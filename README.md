@@ -48,6 +48,10 @@ The lifetime entitlement is site-wide: the plugin checks PRO status for administ
 
 The interface supports Ukrainian and English. Ukrainian is selected for the `uk` WordPress locale; English is used for other locales.
 
+## Current version
+
+The current development version is 1.3.2. The GitHub Actions release workflow runs PHP syntax validation, creates an installable ZIP and publishes a release.
+
 ## Automatic updates and releases
 
 The plugin checks the latest GitHub Release and supports WordPress plugin auto-updates. Every release contains the stable ZIP:
