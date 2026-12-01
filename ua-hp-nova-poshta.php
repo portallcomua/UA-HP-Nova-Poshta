@@ -168,16 +168,16 @@ final class UA_HP_Nova_Poshta {
 
 	private function render_payment_options() {
 		$service = null;
-		if ( function_exists( '\\UAPM\\PayBox\\upb_get_service' ) ) {
-			$service = \\UAPM\\PayBox\\upb_get_service( UA_HPNP_SERVICE_SLUG );
+		if ( function_exists( '\UAPM\\PayBox\\upb_get_service' ) ) {
+			$service = \UAPM\\PayBox\\upb_get_service( UA_HPNP_SERVICE_SLUG );
 		}
 		if ( ! is_array( $service ) ) {
 			echo '<p>' . esc_html( self::t( 'Configure the service in UA Project Manager → Pay Box → Services.' ) ) . '</p>';
 			return;
 		}
 		$has_freemius = ! empty( $service['freemius_product_id'] ) && ! empty( $service['freemius_plan_id'] );
-		if ( $has_freemius && function_exists( '\\UAPM\\PayBox\\upb_buy_button' ) ) {
-			echo '<p>' . \\UAPM\\PayBox\\upb_buy_button( UA_HPNP_SERVICE_SLUG, self::t( 'Buy PRO with Freemius' ), 'ua-hpnp-pay-button' ) . '</p>';
+		if ( $has_freemius && function_exists( '\UAPM\\PayBox\\upb_buy_button' ) ) {
+			echo '<p>' . \UAPM\\PayBox\\upb_buy_button( UA_HPNP_SERVICE_SLUG, self::t( 'Buy PRO with Freemius' ), 'ua-hpnp-pay-button' ) . '</p>';
 		} else {
 			echo '<p>' . esc_html( self::t( 'Freemius payment is not configured yet.' ) ) . '</p>';
 		}
@@ -193,10 +193,10 @@ final class UA_HP_Nova_Poshta {
 	}
 
 	public function register_paybox_service() {
-		if ( ! function_exists( '\\UAPM\\PayBox\\upb_register_service' ) ) {
+		if ( ! function_exists( '\UAPM\\PayBox\\upb_register_service' ) ) {
 			return;
 		}
-		\\UAPM\\PayBox\\upb_register_service(
+		\UAPM\\PayBox\\upb_register_service(
 			UA_HPNP_SERVICE_SLUG,
 			'UA HP Nova Poshta',
 			array( 'description' => 'Nova Poshta delivery integration for HivePress listings.' )
