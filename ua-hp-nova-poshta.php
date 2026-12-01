@@ -469,7 +469,8 @@ JS;
 			return false;
 		}
 		try {
-			$message = ( new \\HivePress\\Models\\Message() )->fill( array(
+			$message_class = 'HivePress\\Models\\Message';
+			$message = ( new $message_class() )->fill( array(
 				'sender' => $buyer_id,
 				'recipient' => $seller_id,
 				'listing' => $listing_id,
