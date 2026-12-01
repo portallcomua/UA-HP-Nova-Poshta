@@ -50,7 +50,13 @@ The interface supports Ukrainian and English. Ukrainian is selected for the `uk`
 
 ## Current version
 
-The current development version is 1.3.2. The GitHub Actions release workflow runs PHP syntax validation, creates an installable ZIP and publishes a release.
+The current development version is 1.3.3. The GitHub Actions release workflow runs PHP syntax validation, creates an installable ZIP and publishes a release.
+
+## Version 1.3.3 fixes
+
+- Adds a dedicated top-level Nova Poshta menu in WordPress admin.
+- Adds a theme-independent listing-content fallback for the delivery button.
+- Registers the inline-only frontend script correctly.
 
 ## Automatic updates and releases
 
