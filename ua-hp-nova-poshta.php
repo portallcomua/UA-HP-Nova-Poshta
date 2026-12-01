@@ -211,8 +211,11 @@ final class UA_HP_Nova_Poshta {
 			return;
 		}
 		$has_freemius = ! empty( $service['freemius_product_id'] ) && ! empty( $service['freemius_plan_id'] );
-		if ( $has_freemius && function_exists( '\UAPM\\PayBox\\upb_buy_button' ) ) {
-			echo '<p>' . call_user_func( '\\UAPM\\PayBox\\upb_buy_button',  UA_HPNP_SERVICE_SLUG, self::t( 'Buy PRO with Freemius' ), 'ua-hpnp-pay-button' ) . '</p>';
+		if ( $has_freemius && ! empty( $service['enabled'] ) && ! empty( $service['id'] ) ) {
+			if ( class_exists( 'UAPM\\PayBox\\UPB_Frontend' ) ) {
+				call_user_func( array( 'UAPM\\PayBox\\UPB_Frontend', 'require_assets' ) );
+			}
+			echo '<p><button type="button" class="button button-primary ua-hpnp-pay-button" data-upb-buy="' . esc_attr( (int) $service['id'] ) . '">' . esc_html( self::t( 'Buy PRO with Freemius' ) ) . '</button></p>';
 		} else {
 			echo '<p>' . esc_html( self::t( 'Freemius payment is not configured yet.' ) ) . '</p>';
 		}
