@@ -181,11 +181,11 @@ final class UA_HP_Nova_Poshta {
 		} else {
 			echo '<p>' . esc_html( self::t( 'Freemius payment is not configured yet.' ) ) . '</p>';
 		}
-		$privat_url = '';
-		if ( ! empty( $service['privat_konvert_enabled'] ) && ! empty( $service['privat_konvert_url'] ) ) {
-			$privat_url = $service['privat_konvert_url'];
+		$privat_url = ! empty( $service['privat_konvert_url'] ) ? $service['privat_konvert_url'] : '';
+		if ( ! $privat_url && ! empty( $service['privat_konvert_enabled'] ) && class_exists( 'UAPM\\PayBox\\UPB_Settings' ) ) {
+			$privat_url = (string) call_user_func( array( 'UAPM\\PayBox\\UPB_Settings', 'get' ), 'privat_default_url' );
 		}
-		if ( $privat_url ) {
+		if ( ! empty( $service['privat_konvert_enabled'] ) && $privat_url ) {
 			echo '<p><a class="button button-secondary" target="_blank" rel="noopener noreferrer" href="' . esc_url( $privat_url ) . '">' . esc_html( self::t( 'Pay via Privat Konvert' ) ) . '</a></p>';
 		} else {
 			echo '<p>' . esc_html( self::t( 'Privat Konvert is not configured yet.' ) ) . '</p>';
@@ -508,10 +508,29 @@ final class UA_HPNP_GitHub_Updater {
 			'redirection' => 3,
 			'headers' => array( 'Accept' => 'application/vnd.github+json', 'User-Agent' => 'UA-HP-Nova-Poshta/' . UA_HPNP_VERSION ),
 		) );
-		if ( is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
-			return false;
+		$data = false;
+		if ( ! is_wp_error( $response ) && 200 === (int) wp_remote_retrieve_response_code( $response ) ) {
+			$data = json_decode( wp_remote_retrieve_body( $response ), true );
 		}
-		$data = json_decode( wp_remote_retrieve_body( $response ), true );
+		// GitHub API may be rate-limited on shared hosting; use the public latest-release redirect as fallback.
+		if ( ! is_array( $data ) || empty( $data['tag_name'] ) ) {
+			$page = wp_remote_get( 'https://github.com/' . UA_HPNP_REPOSITORY . '/releases/latest', array(
+				'timeout' => 15,
+				'redirection' => 5,
+				'headers' => array( 'Accept' => 'text/html', 'User-Agent' => 'UA-HP-Nova-Poshta-Updater/' . UA_HPNP_VERSION ),
+			) );
+			if ( ! is_wp_error( $page ) && 200 === (int) wp_remote_retrieve_response_code( $page ) ) {
+				$body = (string) wp_remote_retrieve_body( $page );
+				if ( preg_match( '~/' . preg_quote( UA_HPNP_REPOSITORY, '~' ) . '/releases/tag/([^"?#/<>]+)~i', $body, $match ) ) {
+					$tag = rawurldecode( html_entity_decode( $match[1], ENT_QUOTES, 'UTF-8' ) );
+					$data = array(
+						'tag_name' => $tag,
+						'html_url' => 'https://github.com/' . UA_HPNP_REPOSITORY . '/releases/tag/' . rawurlencode( $tag ),
+						'assets' => array(),
+					);
+				}
+			}
+		}
 		if ( ! is_array( $data ) || empty( $data['tag_name'] ) || ! empty( $data['draft'] ) || ! empty( $data['prerelease'] ) ) {
 			return false;
 		}
