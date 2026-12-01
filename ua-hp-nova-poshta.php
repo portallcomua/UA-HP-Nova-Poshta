@@ -39,6 +39,7 @@ final class UA_HP_Nova_Poshta {
 		add_action( 'add_meta_boxes', array( $this, 'add_order_meta_box' ) );
 		add_action( 'admin_menu', array( $this, 'admin_menu' ) );
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_paybox_assets' ) );
 		add_action( 'plugins_loaded', array( $this, 'register_paybox_service' ), 30 );
 		add_filter( 'hivepress/v1/templates/listing_view_page', array( $this, 'add_listing_button' ) );
 		add_action( 'wp_footer', array( $this, 'render_modal' ) );
@@ -92,6 +93,7 @@ final class UA_HP_Nova_Poshta {
 			'Buy PRO with Freemius' => 'Купити PRO через Freemius',
 			'Pay via Privat Konvert' => 'Оплатити через Приват Конверт',
 			'Order' => 'Замовлення',
+			'Listing' => 'Оголошення',
 			'Buyer' => 'Покупець',
 			'Seller' => 'Продавець',
 			'Recipient' => 'Отримувач',
@@ -227,6 +229,15 @@ final class UA_HP_Nova_Poshta {
 			echo '<p><a class="button button-secondary" target="_blank" rel="noopener noreferrer" href="' . esc_url( $privat_url ) . '">' . esc_html( self::t( 'Pay via Privat Konvert' ) ) . '</a></p>';
 		} else {
 			echo '<p>' . esc_html( self::t( 'Privat Konvert is not configured yet.' ) ) . '</p>';
+		}
+	}
+
+	public function enqueue_admin_paybox_assets( $hook ) {
+		if ( 'settings_page_ua-hp-nova-poshta' !== $hook ) {
+			return;
+		}
+		if ( class_exists( 'UAPM\\PayBox\\UPB_Frontend' ) ) {
+			call_user_func( array( 'UAPM\\PayBox\\UPB_Frontend', 'require_assets' ) );
 		}
 	}
 
