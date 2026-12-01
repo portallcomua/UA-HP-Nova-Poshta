@@ -4,7 +4,7 @@
  * Plugin URI: https://uaserver.pp.ua/
  * Update URI: https://github.com/portallcomua/UA-HP-Nova-Poshta
  * Description: Person-to-person Nova Poshta delivery requests for HivePress listings.
- * Version: 1.3.2
+ * Version: 1.3.3
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: UAServer
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'UA_HPNP_VERSION', '1.3.2' );
+define( 'UA_HPNP_VERSION', '1.3.3' );
 define( 'UA_HPNP_FILE', __FILE__ );
 define( 'UA_HPNP_BASENAME', plugin_basename( __FILE__ ) );
 define( 'UA_HPNP_REPOSITORY', 'portallcomua/UA-HP-Nova-Poshta' );
@@ -41,7 +41,7 @@ final class UA_HP_Nova_Poshta {
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_paybox_assets' ) );
 		add_action( 'plugins_loaded', array( $this, 'register_paybox_service' ), 30 );
-		add_filter( 'hivepress/v1/templates/listing_view_page', array( $this, 'add_listing_button' ) );
+		add_filter( 'the_content', array( $this, 'append_listing_button' ), 20 );
 		add_action( 'wp_footer', array( $this, 'render_modal' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 
@@ -176,12 +176,14 @@ final class UA_HP_Nova_Poshta {
 	}
 
 	public function admin_menu() {
-		add_options_page(
+		add_menu_page(
 			'UA HP Nova Poshta',
-			'UA HP Nova Poshta',
+			'Nova Poshta',
 			'manage_options',
 			'ua-hp-nova-poshta',
-			array( $this, 'settings_page' )
+			array( $this, 'settings_page' ),
+			'dashicons-location-alt',
+			58
 		);
 	}
 
@@ -290,7 +292,7 @@ final class UA_HP_Nova_Poshta {
 		if ( ! is_singular( 'hp_listing' ) ) {
 			return;
 		}
-		wp_register_script( 'ua-hpnp-front', '', array(), UA_HPNP_VERSION, true );
+		wp_register_script( 'ua-hpnp-front', false, array(), UA_HPNP_VERSION, true );
 		wp_enqueue_script( 'ua-hpnp-front' );
 		wp_add_inline_script( 'ua-hpnp-front', $this->frontend_js() );
 		wp_register_style( 'ua-hpnp-front', false, array(), UA_HPNP_VERSION );
@@ -331,6 +333,21 @@ document.addEventListener('DOMContentLoaded',function(){
  form.addEventListener('submit',e=>{e.preventDefault();const isAddress=deliveryType.value==='address';if(!cityRef.value||(isAddress?!streetRef.value:!whValue.value)){alert(cfg.texts.select);return;}submit.disabled=true;submit.textContent=cfg.texts.processing;msg.style.display='none';const data={};new FormData(form).forEach((v,k)=>data[k]=v);post('ua_hpnp_submit',data).then(r=>{msg.style.display='block';msg.style.background=r.success?'#e3f5e8':'#fde8e8';msg.textContent=r.data||cfg.texts.error;if(r.success){form.reset();warehouses=[];cityRef.value='';wh.disabled=true;submit.style.display='none';}else{submit.disabled=false;submit.textContent=cfg.texts.confirm;}}).catch(()=>{msg.style.display='block';msg.textContent=cfg.texts.error;submit.disabled=false;submit.textContent=cfg.texts.confirm;});});
 });
 JS;
+	}
+
+	public function append_listing_button( $content ) {
+		if ( is_admin() || ! is_singular( 'hp_listing' ) || ! in_the_loop() || ! is_main_query() ) {
+			return $content;
+		}
+		$listing_id = get_queried_object_id();
+		if ( ! $listing_id || (int) get_post_field( 'post_author', $listing_id ) === get_current_user_id() ) {
+			return $content;
+		}
+		if ( false !== strpos( $content, 'data-ua-hpnp-open' ) ) {
+			return $content;
+		}
+		$button = '<div class="ua-hpnp-listing-action" style="margin:16px 0"><button type="button" class="hp-button hp-button--primary button button-primary ua-hpnp-buy" data-ua-hpnp-open="1">' . esc_html( self::t( 'Buy with delivery (Nova Poshta)' ) ) . '</button></div>';
+		return $button . $content;
 	}
 
 	public function add_listing_button( $template ) {
