@@ -531,7 +531,7 @@ JS;
 			if ( ! $warehouse_ref ) {
 				wp_send_json_error( self::t( 'Please select a city and warehouse from the suggestions.' ), 400 );
 			}
-			$warehouse_name = $this->find_warehouse_name( $city_ref, $warehouse_ref );
+			$warehouse_name = $this->find_warehouse_name( $city_ref, $warehouse_ref, $delivery_type );
 			if ( '' === $warehouse_name ) {
 				wp_send_json_error( 'The selected Nova Poshta warehouse could not be verified. Please select it again.', 400 );
 			}
@@ -605,13 +605,18 @@ JS;
 		return '';
 	}
 
-	private function find_warehouse_name( $city_ref, $warehouse_ref ) {
+	private function find_warehouse_name( $city_ref, $warehouse_ref, $delivery_type = 'branch' ) {
 		$data = $this->np_request( 'Address', 'getWarehouses', array( 'CityRef' => $city_ref ) );
 		if ( is_wp_error( $data ) ) {
 			return '';
 		}
 		foreach ( $data as $warehouse ) {
 			if ( isset( $warehouse['Ref'] ) && hash_equals( (string) $warehouse['Ref'], (string) $warehouse_ref ) ) {
+				$category = strtolower( (string) ( $warehouse['CategoryOfWarehouse'] ?? '' ) );
+				$is_postomat = false !== strpos( $category, 'postomat' ) || false !== strpos( strtolower( (string) ( $warehouse['Description'] ?? '' ) ), 'поштомат' );
+				if ( ( 'postomat' === $delivery_type ) !== $is_postomat ) {
+					return '';
+				}
 				return sanitize_text_field( $warehouse['Description'] ?? '' );
 			}
 		}
