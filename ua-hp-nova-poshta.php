@@ -235,8 +235,9 @@ final class UA_HP_Nova_Poshta {
 			echo '<p class="notice notice-success inline"><strong>' . esc_html( self::t( 'Lifetime PRO is active on this site.' ) ) . '</strong></p>';
 			return;
 		}
-		if ( function_exists( '\\UAPM\\PayBox\\upb_buy_button' ) ) {
-			echo call_user_func( '\\UAPM\\PayBox\\upb_buy_button', $service_id, self::t( 'Buy lifetime PRO' ), 'ua-hpnp-pro-buy' );
+		if ( class_exists( 'UAPM\\PayBox\\UPB_Frontend' ) ) {
+			call_user_func( array( 'UAPM\\PayBox\\UPB_Frontend', 'require_assets' ) );
+			echo '<button type="button" class="upb-btn ua-hpnp-pro-buy" data-upb-buy="' . esc_attr( $service_id ) . '">' . esc_html( self::t( 'Buy lifetime PRO' ) ) . '</button>';
 		} else {
 			echo '<p>' . esc_html( self::t( 'Payments are managed centrally by UA Project Manager → Pay Box.' ) ) . '</p>';
 		}
@@ -377,7 +378,7 @@ JS;
 						<div class="ua-hpnp-field"><label><?php echo esc_html( self::t( 'City / settlement' ) ); ?> *<input id="ua-hpnp-city" autocomplete="off" required placeholder="<?php echo esc_attr( self::t( 'Start typing a city name...' ) ); ?>"></label><input type="hidden" name="city_ref" id="ua-hpnp-city-ref"><input type="hidden" name="city_name" id="ua-hpnp-city-name"><ul id="ua-hpnp-city-list" class="ua-hpnp-results"></ul></div>
 						<div class="ua-hpnp-field"><label><?php echo esc_html( self::t( 'Delivery type' ) ); ?> *<select name="delivery_type" id="ua-hpnp-delivery-type"><option value="branch"><?php echo esc_html( self::t( 'Branch' ) ); ?></option><?php if ( $this->site_is_pro() ) : ?><option value="postomat"><?php echo esc_html( self::t( 'Parcel locker' ) ); ?></option><option value="address"><?php echo esc_html( self::t( 'Courier address' ) ); ?></option><?php endif; ?></select></label></div>
 						<div class="ua-hpnp-field" id="ua-hpnp-wh-wrap"><label><?php echo esc_html( self::t( 'Warehouse or parcel locker' ) ); ?> *<input id="ua-hpnp-wh" autocomplete="off" disabled placeholder="<?php echo esc_attr( self::t( 'Choose a city first' ) ); ?>"></label><input type="hidden" name="warehouse_ref" id="ua-hpnp-wh-value"><ul id="ua-hpnp-wh-list" class="ua-hpnp-results"></ul></div>
-						<div id="ua-hpnp-address-wrap" style="display:none"><div class="ua-hpnp-field"><label><?php echo esc_html( self::t( 'Street' ) ); ?> *<input id="ua-hpnp-street" autocomplete="off" placeholder="<?php echo esc_attr( self::t( 'Start typing a street name...' ) ); ?>"></label><input type="hidden" name="street_ref" id="ua-hpnp-street-ref"><ul id="ua-hpnp-street-list" class="ua-hpnp-results"></ul></div><div class="ua-hpnp-field"><label><?php echo esc_html( self::t( 'Building number' ) ); ?> *<input name="building" required maxlength="30"></label></div><div class="ua-hpnp-field"><label><?php echo esc_html( self::t( 'Apartment (optional)' ) ); ?><input name="apartment" maxlength="30"></label></div></div>
+						<div id="ua-hpnp-address-wrap" style="display:none"><div class="ua-hpnp-field"><label><?php echo esc_html( self::t( 'Street' ) ); ?> *<input id="ua-hpnp-street" name="street_name" autocomplete="off" placeholder="<?php echo esc_attr( self::t( 'Start typing a street name...' ) ); ?>"></label><input type="hidden" name="street_ref" id="ua-hpnp-street-ref"><ul id="ua-hpnp-street-list" class="ua-hpnp-results"></ul></div><div class="ua-hpnp-field"><label><?php echo esc_html( self::t( 'Building number' ) ); ?> *<input name="building" required maxlength="30"></label></div><div class="ua-hpnp-field"><label><?php echo esc_html( self::t( 'Apartment (optional)' ) ); ?><input name="apartment" maxlength="30"></label></div></div>
 						<div class="ua-hpnp-field"><label><?php echo esc_html( self::t( 'Comment to seller (optional)' ) ); ?><textarea name="customer_note" rows="3" maxlength="2000" placeholder="<?php echo esc_attr( self::t( 'For example: color, size or a convenient time to call' ) ); ?>"></textarea></label></div>
 						<p><small><?php echo esc_html( self::t( 'Delivery and money transfer fees are paid by the recipient according to Nova Poshta rates.' ) ); ?></small></p>
 						<div id="ua-hpnp-msg" class="ua-hpnp-message" role="status"></div>
@@ -497,6 +498,7 @@ JS;
 		$warehouse_ref = isset( $_POST['warehouse_ref'] ) ? sanitize_text_field( wp_unslash( $_POST['warehouse_ref'] ) ) : '';
 		$delivery_type = isset( $_POST['delivery_type'] ) ? sanitize_key( wp_unslash( $_POST['delivery_type'] ) ) : 'branch';
 		$street_ref = isset( $_POST['street_ref'] ) ? sanitize_text_field( wp_unslash( $_POST['street_ref'] ) ) : '';
+		$street_query = isset( $_POST['street_name'] ) ? sanitize_text_field( wp_unslash( $_POST['street_name'] ) ) : '';
 		$building = isset( $_POST['building'] ) ? sanitize_text_field( wp_unslash( $_POST['building'] ) ) : '';
 		$apartment = isset( $_POST['apartment'] ) ? sanitize_text_field( wp_unslash( $_POST['apartment'] ) ) : '';
 		$note = isset( $_POST['customer_note'] ) ? sanitize_textarea_field( wp_unslash( $_POST['customer_note'] ) ) : '';
@@ -518,7 +520,7 @@ JS;
 			if ( ! $this->site_is_pro() || ! $street_ref || '' === $building ) {
 				wp_send_json_error( self::t( 'PRO required for this delivery type.' ), 403 );
 			}
-			$street_name = $this->find_street_name( $city_ref, $street_ref );
+			$street_name = $this->find_street_name( $city_ref, $street_ref, $street_query );
 			if ( '' === $street_name ) {
 				wp_send_json_error( 'The selected street could not be verified. Please select it again.', 400 );
 			}
@@ -587,8 +589,8 @@ JS;
 		wp_send_json_success( self::t( 'Order placed. The seller has received the details.' ) );
 	}
 
-	private function find_street_name( $city_ref, $street_ref ) {
-		$data = $this->np_request( 'Address', 'searchSettlementStreets', array( 'StreetName' => '', 'SettlementRef' => $city_ref, 'Limit' => 500, 'Page' => 1 ) );
+	private function find_street_name( $city_ref, $street_ref, $street_query ) {
+		$data = $this->np_request( 'Address', 'searchSettlementStreets', array( 'StreetName' => $street_query, 'SettlementRef' => $city_ref, 'Limit' => 50, 'Page' => 1 ) );
 		if ( is_wp_error( $data ) ) {
 			return '';
 		}
