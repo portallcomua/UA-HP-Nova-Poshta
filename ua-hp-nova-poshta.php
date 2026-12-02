@@ -26,6 +26,7 @@ define( 'UA_HPNP_SERVICE_SLUG', 'ua-hp-nova-poshta' );
 
 final class UA_HP_Nova_Poshta {
 	private static $instance = null;
+	private $listing_button_rendered = false;
 
 	public static function instance() {
 		if ( null === self::$instance ) {
@@ -42,6 +43,7 @@ final class UA_HP_Nova_Poshta {
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_paybox_assets' ) );
 		add_action( 'plugins_loaded', array( $this, 'register_paybox_service' ), 30 );
 
+		add_action( 'wp_body_open', array( $this, 'render_listing_button' ), 20 );
 		add_action( 'wp_footer', array( $this, 'render_modal' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 
@@ -58,7 +60,7 @@ final class UA_HP_Nova_Poshta {
 		$is_uk = 0 === strpos( strtolower( $uk ), 'uk' );
 		$strings = array(
 			'Delivery with Nova Poshta' => 'Доставка Новою Поштою',
-			'Buy with delivery (Nova Poshta)' => 'Купити з доставкою (Нова Пошта)',
+			'Buy with delivery (Nova Poshta)' => 'Замовити Новою Поштою',
 			'Order delivery' => 'Оформлення доставки',
 			'Product' => 'Товар',
 			'Payment' => 'Оплата',
@@ -371,6 +373,18 @@ JS;
 		) );
 	}
 
+	public function render_listing_button() {
+		if ( $this->listing_button_rendered || is_admin() || ! is_singular( 'hp_listing' ) ) {
+			return;
+		}
+		$listing_id = get_queried_object_id();
+		if ( ! $listing_id || (int) get_post_field( 'post_author', $listing_id ) === get_current_user_id() ) {
+			return;
+		}
+		$this->listing_button_rendered = true;
+		echo '<button type="button" class="ua-hpnp-floating-order" data-ua-hpnp-open="1">' . esc_html( self::t( 'Buy with delivery (Nova Poshta)' ) ) . '</button>';
+	}
+
 	public function render_modal() {
 		if ( ! is_singular( 'hp_listing' ) ) {
 			return;
@@ -380,7 +394,7 @@ JS;
 			return;
 		}
 		?>
-		<button type="button" class="ua-hpnp-floating-order" data-ua-hpnp-open="1"><?php echo esc_html( self::t( 'Buy with delivery (Nova Poshta)' ) ); ?></button>
+		<?php if ( ! $this->listing_button_rendered ) : $this->render_listing_button(); endif; ?>
 		<div id="ua-hpnp-modal" class="ua-hpnp-modal" aria-hidden="true">
 			<div class="ua-hpnp-window" role="dialog" aria-modal="true" aria-labelledby="ua-hpnp-title">
 				<button type="button" class="ua-hpnp-close" data-ua-hpnp-close aria-label="Close">&times;</button>
