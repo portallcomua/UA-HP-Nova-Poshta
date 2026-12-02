@@ -50,7 +50,13 @@ The interface supports Ukrainian and English. Ukrainian is selected for the `uk`
 
 ## Current version
 
-The current development version is 1.3.3. The GitHub Actions release workflow runs PHP syntax validation, creates an installable ZIP and publishes a release.
+The current development version is 1.3.4. The GitHub Actions release workflow runs PHP syntax validation, creates an installable ZIP and publishes a release.
+
+## Version 1.3.4 fixes
+
+- Renders the order button from the listing footer, independent of the theme's content loop or HivePress template blocks.
+- Fixes the admin Pay Box asset hook for the top-level plugin menu.
+- Corrects the direct settings link.
 
 ## Version 1.3.3 fixes
 
