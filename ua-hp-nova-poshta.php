@@ -4,7 +4,7 @@
  * Plugin URI: https://uaserver.pp.ua/
  * Update URI: https://github.com/portallcomua/UA-HP-Nova-Poshta
  * Description: Person-to-person Nova Poshta delivery requests for HivePress listings.
- * Version: 1.3.3
+ * Version: 1.3.4
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: UAServer
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'UA_HPNP_VERSION', '1.3.3' );
+define( 'UA_HPNP_VERSION', '1.3.4' );
 define( 'UA_HPNP_FILE', __FILE__ );
 define( 'UA_HPNP_BASENAME', plugin_basename( __FILE__ ) );
 define( 'UA_HPNP_REPOSITORY', 'portallcomua/UA-HP-Nova-Poshta' );
@@ -41,7 +41,7 @@ final class UA_HP_Nova_Poshta {
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_paybox_assets' ) );
 		add_action( 'plugins_loaded', array( $this, 'register_paybox_service' ), 30 );
-		add_filter( 'the_content', array( $this, 'append_listing_button' ), 20 );
+
 		add_action( 'wp_footer', array( $this, 'render_modal' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 
@@ -263,7 +263,7 @@ final class UA_HP_Nova_Poshta {
 	}
 
 	public function enqueue_admin_paybox_assets( $hook ) {
-		if ( 'settings_page_ua-hp-nova-poshta' !== $hook ) {
+		if ( 'toplevel_page_ua-hp-nova-poshta' !== $hook ) {
 			return;
 		}
 		if ( class_exists( 'UAPM\\PayBox\\UPB_Frontend' ) ) {
@@ -283,7 +283,7 @@ final class UA_HP_Nova_Poshta {
 	}
 
 	public function plugin_links( $links ) {
-		$url = admin_url( 'options-general.php?page=ua-hp-nova-poshta' );
+		$url = admin_url( 'admin.php?page=ua-hp-nova-poshta' );
 		array_unshift( $links, '<a href="' . esc_url( $url ) . '">' . esc_html( self::t( 'Open plugin settings' ) ) . '</a>' );
 		return $links;
 	}
@@ -297,7 +297,7 @@ final class UA_HP_Nova_Poshta {
 		wp_add_inline_script( 'ua-hpnp-front', $this->frontend_js() );
 		wp_register_style( 'ua-hpnp-front', false, array(), UA_HPNP_VERSION );
 		wp_enqueue_style( 'ua-hpnp-front' );
-		wp_add_inline_style( 'ua-hpnp-front', '.ua-hpnp-modal{display:none;position:fixed;inset:0;z-index:999999;background:rgba(0,0,0,.65);overflow:auto;padding:30px 12px}.ua-hpnp-modal.is-open{display:block}.ua-hpnp-window{max-width:520px;margin:4vh auto;background:#fff;border-radius:8px;padding:24px;position:relative;color:#222}.ua-hpnp-window input,.ua-hpnp-window textarea{width:100%;box-sizing:border-box;margin-top:5px}.ua-hpnp-field{margin:0 0 14px;position:relative}.ua-hpnp-field select{width:100%;padding:9px;margin-top:5px}.ua-hpnp-results{display:none;position:absolute;z-index:10;top:100%;left:0;right:0;max-height:190px;overflow:auto;background:#fff;border:1px solid #ccc;list-style:none;margin:0;padding:0}.ua-hpnp-results li{padding:9px 11px;cursor:pointer;border-bottom:1px solid #eee}.ua-hpnp-results li:hover{background:#f2f2f2}.ua-hpnp-close{position:absolute;right:12px;top:8px;border:0;background:none;font-size:26px;cursor:pointer}.ua-hpnp-submit{width:100%;min-height:42px}.ua-hpnp-message{display:none;padding:10px;margin:12px 0;border-radius:4px}.ua-hpnp-buy{width:100%;margin-top:10px}' );
+		wp_add_inline_style( 'ua-hpnp-front', '.ua-hpnp-floating-order{position:fixed;right:20px;bottom:22px;z-index:99990;border:0;border-radius:6px;padding:14px 20px;background:#2271b1;color:#fff;font-weight:600;cursor:pointer;box-shadow:0 3px 14px rgba(0,0,0,.25)}.ua-hpnp-floating-order:hover{background:#135e96;color:#fff}@media(max-width:600px){.ua-hpnp-floating-order{left:12px;right:12px;bottom:12px;width:calc(100% - 24px);text-align:center}}.ua-hpnp-modal{display:none;position:fixed;inset:0;z-index:999999;background:rgba(0,0,0,.65);overflow:auto;padding:30px 12px}.ua-hpnp-modal.is-open{display:block}.ua-hpnp-window{max-width:520px;margin:4vh auto;background:#fff;border-radius:8px;padding:24px;position:relative;color:#222}.ua-hpnp-window input,.ua-hpnp-window textarea{width:100%;box-sizing:border-box;margin-top:5px}.ua-hpnp-field{margin:0 0 14px;position:relative}.ua-hpnp-field select{width:100%;padding:9px;margin-top:5px}.ua-hpnp-results{display:none;position:absolute;z-index:10;top:100%;left:0;right:0;max-height:190px;overflow:auto;background:#fff;border:1px solid #ccc;list-style:none;margin:0;padding:0}.ua-hpnp-results li{padding:9px 11px;cursor:pointer;border-bottom:1px solid #eee}.ua-hpnp-results li:hover{background:#f2f2f2}.ua-hpnp-close{position:absolute;right:12px;top:8px;border:0;background:none;font-size:26px;cursor:pointer}.ua-hpnp-submit{width:100%;min-height:42px}.ua-hpnp-message{display:none;padding:10px;margin:12px 0;border-radius:4px}.ua-hpnp-buy{width:100%;margin-top:10px}' );
 	}
 
 	private function frontend_js() {
@@ -380,6 +380,7 @@ JS;
 			return;
 		}
 		?>
+		<button type="button" class="ua-hpnp-floating-order" data-ua-hpnp-open="1"><?php echo esc_html( self::t( 'Buy with delivery (Nova Poshta)' ) ); ?></button>
 		<div id="ua-hpnp-modal" class="ua-hpnp-modal" aria-hidden="true">
 			<div class="ua-hpnp-window" role="dialog" aria-modal="true" aria-labelledby="ua-hpnp-title">
 				<button type="button" class="ua-hpnp-close" data-ua-hpnp-close aria-label="Close">&times;</button>
