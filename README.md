@@ -50,7 +50,14 @@ The interface supports Ukrainian and English. Ukrainian is selected for the `uk`
 
 ## Current version
 
-The current development version is 1.3.4. The GitHub Actions release workflow runs PHP syntax validation, creates an installable ZIP and publishes a release.
+The current development version is 1.3.5. The GitHub Actions release workflow runs PHP syntax validation, creates an installable ZIP and publishes a release.
+
+## Version 1.3.5 fixes
+
+- Allows administrators to submit a delivery request for their own listings.
+- Supplies all required HivePress Message sender fields so seller conversations can be saved.
+- Keeps admin self-orders in the order records and sends the notification email without creating a self-conversation.
+- Completes Ukrainian/English localization for delivery placeholders, validation errors and seller notifications.
 
 ## Version 1.3.4 fixes
 
