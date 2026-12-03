@@ -4,7 +4,7 @@
  * Plugin URI: https://uaserver.pp.ua/
  * Update URI: https://github.com/portallcomua/UA-HP-Nova-Poshta
  * Description: Person-to-person Nova Poshta delivery requests for HivePress listings.
- * Version: 1.3.5
+ * Version: 1.3.6
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: UAServer
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'UA_HPNP_VERSION', '1.3.5' );
+define( 'UA_HPNP_VERSION', '1.3.6' );
 define( 'UA_HPNP_FILE', __FILE__ );
 define( 'UA_HPNP_BASENAME', plugin_basename( __FILE__ ) );
 define( 'UA_HPNP_REPOSITORY', 'portallcomua/UA-HP-Nova-Poshta' );
@@ -116,6 +116,10 @@ final class UA_HP_Nova_Poshta {
 			'Warehouse' => 'Відділення',
 			'Comment' => 'Коментар',
 			'Open plugin settings' => 'Налаштування плагіна',
+			'Nova Poshta delivery details' => 'Дані доставки Новою Поштою',
+			'Nova Poshta API key is not configured.' => 'Не налаштовано API-ключ Нової Пошти.',
+			'Nova Poshta API returned HTTP' => 'API Нової Пошти повернуло HTTP',
+			'Nova Poshta API request failed.' => 'Не вдалося виконати запит до API Нової Пошти.',
 			'Loading...' => 'Завантаження...',
 			'Type branch number or address...' => 'Введіть номер відділення або адресу...',
 			'No branches found' => 'Відділень не знайдено',
@@ -162,7 +166,7 @@ final class UA_HP_Nova_Poshta {
 	public function add_order_meta_box() {
 		add_meta_box(
 			'ua_hpnp_order_details',
-			'Nova Poshta delivery details',
+			self::t( 'Nova Poshta delivery details' ),
 			array( $this, 'render_order_meta_box' ),
 			'ua_hpnp_order',
 			'normal',
@@ -184,7 +188,7 @@ final class UA_HP_Nova_Poshta {
 			'Phone number' => get_post_meta( $post->ID, '_ua_hpnp_customer_phone', true ),
 			'City' => get_post_meta( $post->ID, '_ua_hpnp_city_name', true ),
 			'Warehouse' => get_post_meta( $post->ID, '_ua_hpnp_warehouse_name', true ),
-			'Delivery type' => get_post_meta( $post->ID, '_ua_hpnp_delivery_type', true ),
+			'Delivery type' => self::t( 'branch' === get_post_meta( $post->ID, '_ua_hpnp_delivery_type', true ) ? 'Branch' : ( 'postomat' === get_post_meta( $post->ID, '_ua_hpnp_delivery_type', true ) ? 'Parcel locker' : 'Courier address' ) ),
 			'Street' => get_post_meta( $post->ID, '_ua_hpnp_street_name', true ),
 			'Building number' => get_post_meta( $post->ID, '_ua_hpnp_building', true ),
 			'Apartment (optional)' => get_post_meta( $post->ID, '_ua_hpnp_apartment', true ),
@@ -275,7 +279,7 @@ final class UA_HP_Nova_Poshta {
 		if ( ! $service_id ) {
 			return false;
 		}
-		$admins = get_users( array( 'role' => 'administrator', 'fields' => 'ID', 'number' => 100 ) );
+		$admins = get_users( array( 'role' => 'administrator', 'fields' => 'ID', 'number' => -1 ) );
 		foreach ( $admins as $admin_id ) {
 			if ( call_user_func( '\\UAPM\\PayBox\\upb_check_user_premium', (int) $admin_id, $service_id ) ) {
 				return true;
@@ -455,7 +459,7 @@ JS;
 	private function np_request( $model, $method, $properties ) {
 		$key = trim( (string) get_option( 'ua_hpnp_api_key', '' ) );
 		if ( '' === $key ) {
-			return new WP_Error( 'ua_hpnp_no_api_key', 'Nova Poshta API key is not configured.' );
+			return new WP_Error( 'ua_hpnp_no_api_key', self::t( 'Nova Poshta API key is not configured.' ) );
 		}
 		$response = wp_remote_post( 'https://api.novaposhta.ua/v2.0/json/', array(
 			'timeout' => 20,
@@ -471,11 +475,11 @@ JS;
 			return $response;
 		}
 		if ( 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
-			return new WP_Error( 'ua_hpnp_http_error', 'Nova Poshta API returned HTTP ' . (int) wp_remote_retrieve_response_code( $response ) . '.' );
+			return new WP_Error( 'ua_hpnp_http_error', self::t( 'Nova Poshta API returned HTTP' ) . ' ' . (int) wp_remote_retrieve_response_code( $response ) . '.' );
 		}
 		$data = json_decode( wp_remote_retrieve_body( $response ), true );
 		if ( ! is_array( $data ) || empty( $data['success'] ) ) {
-			$message = ! empty( $data['errors'][0] ) ? sanitize_text_field( $data['errors'][0] ) : 'Nova Poshta API request failed.';
+			$message = ! empty( $data['errors'][0] ) ? sanitize_text_field( $data['errors'][0] ) : self::t( 'Nova Poshta API request failed.' );
 			return new WP_Error( 'ua_hpnp_api_error', $message );
 		}
 		return isset( $data['data'] ) && is_array( $data['data'] ) ? $data['data'] : array();
