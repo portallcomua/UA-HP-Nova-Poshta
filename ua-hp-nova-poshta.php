@@ -4,7 +4,7 @@
  * Plugin URI: https://uaserver.pp.ua/
  * Update URI: https://github.com/portallcomua/UA-HP-Nova-Poshta
  * Description: Person-to-person Nova Poshta delivery requests for HivePress listings.
- * Version: 1.4.1
+ * Version: 1.4.2
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: UAServer
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'UA_HPNP_VERSION', '1.4.1' );
+define( 'UA_HPNP_VERSION', '1.4.2' );
 define( 'UA_HPNP_FILE', __FILE__ );
 define( 'UA_HPNP_BASENAME', plugin_basename( __FILE__ ) );
 define( 'UA_HPNP_REPOSITORY', 'portallcomua/UA-HP-Nova-Poshta' );
@@ -324,7 +324,7 @@ final class UA_HP_Nova_Poshta {
 		wp_add_inline_script( 'ua-hpnp-front', $this->frontend_js() );
 		wp_register_style( 'ua-hpnp-front', false, array(), UA_HPNP_VERSION );
 		wp_enqueue_style( 'ua-hpnp-front' );
-		wp_add_inline_style( 'ua-hpnp-front', '.ua-hpnp-floating-order{position:static;display:block;width:100%;box-sizing:border-box;margin:12px 0;padding:12px 16px;background:#2271b1;color:#fff;font-weight:600;cursor:pointer;border:0;border-radius:5px;text-align:center}.ua-hpnp-floating-order:hover{background:#135e96;color:#fff}.ua-hpnp-modal{display:none;position:fixed;inset:0;z-index:999999;background:rgba(0,0,0,.65);overflow:auto;padding:30px 12px}.ua-hpnp-modal.is-open{display:block}.ua-hpnp-window{max-width:520px;margin:4vh auto;background:#fff;border-radius:8px;padding:24px;position:relative;color:#222}.ua-hpnp-window input,.ua-hpnp-window textarea{width:100%;box-sizing:border-box;margin-top:5px}.ua-hpnp-field{margin:0 0 14px;position:relative}.ua-hpnp-field select{width:100%;padding:9px;margin-top:5px}.ua-hpnp-results{display:none;position:absolute;z-index:10;top:100%;left:0;right:0;max-height:190px;overflow:auto;background:#fff;border:1px solid #ccc;list-style:none;margin:0;padding:0}.ua-hpnp-results li{padding:9px 11px;cursor:pointer;border-bottom:1px solid #eee}.ua-hpnp-results li:hover{background:#f2f2f2}.ua-hpnp-close{position:absolute;right:12px;top:8px;border:0;background:none;font-size:26px;cursor:pointer}.ua-hpnp-submit{width:100%;min-height:42px}.ua-hpnp-message{display:none;padding:10px;margin:12px 0;border-radius:4px}.ua-hpnp-buy{width:100%;margin-top:10px}' );
+		wp_add_inline_style( 'ua-hpnp-front', '.ua-hpnp-floating-order{position:static;display:block;width:100%;box-sizing:border-box;margin:12px 0;padding:12px 16px;background:#2271b1;color:#fff;font-weight:600;cursor:pointer;border:0;border-radius:5px;text-align:center}.ua-hpnp-floating-order:hover{background:#135e96;color:#fff}.ua-hpnp-modal{display:none;position:fixed;inset:0;z-index:999999;background:rgba(0,0,0,.65);overflow:auto;padding:30px 12px}.ua-hpnp-modal.is-open{display:block}.ua-hpnp-window{max-width:520px;margin:4vh auto;background:#fff;border-radius:8px;padding:24px;position:relative;color:#222}.ua-hpnp-window input,.ua-hpnp-window textarea{width:100%;box-sizing:border-box;margin-top:5px}.ua-hpnp-field{margin:0 0 14px;position:relative}.ua-hpnp-field select{width:100%;padding:9px;margin-top:5px}.ua-hpnp-results{display:none;position:absolute;z-index:10;top:100%;left:0;right:0;max-height:190px;overflow:auto;background:#fff;border:1px solid #ccc;list-style:none;margin:0;padding:0}.ua-hpnp-results li{padding:9px 11px;cursor:pointer;border-bottom:1px solid #eee}.ua-hpnp-results li:hover{background:#f2f2f2}.ua-hpnp-close{position:absolute;right:12px;top:8px;border:0;background:none;font-size:26px;cursor:pointer}.ua-hpnp-submit{width:100%;min-height:42px}.ua-hpnp-message{display:none;padding:10px;margin:12px 0;border-radius:4px}.ua-hpnp-buy{display:block;width:100%;margin-top:10px;background:#2271b1;color:#fff;border:0;padding:12px 16px;border-radius:5px;font-weight:600;text-align:center}.ua-hpnp-buy:hover{background:#135e96;color:#fff}' );
 	}
 
 	private function frontend_js() {
@@ -345,7 +345,7 @@ final class UA_HP_Nova_Poshta {
 document.addEventListener('DOMContentLoaded',function(){
  const cfg=window.UAHPNP,modal=document.getElementById('ua-hpnp-modal');
  const cta=document.querySelector('.ua-hpnp-floating-order');
- if(cta){cta.classList.remove('ua-hpnp-floating-order');cta.classList.add('ua-hpnp-buy');const hs=Array.from(document.querySelectorAll('h1,h2,h3,h4,div,section,span')).filter(el=>el.children.length<3&&/Відповісти на оголошення|Reply to listing/i.test((el.textContent||'').trim()));let t=hs[0]||null;if(t){let box=t.closest('.hp-listing__actions,.hp-listing__action,.hp-listing__content,.hp-listing__details,.hp-block')||t.parentElement;if(box&&box.parentNode)box.parentNode.insertBefore(cta,box.nextSibling);}else{let side=document.querySelector('.hp-page__sidebar,.hp-listing__sidebar,.hp-listing__actions,.hp-listing__content');if(side)side.appendChild(cta);}}
+ if(cta){cta.classList.add('ua-hpnp-buy');const hs=Array.from(document.querySelectorAll('h1,h2,h3,h4,div,section,span,a,button')).filter(el=>el.children.length<4&&/Відповісти на оголошення|Reply to listing/i.test((el.textContent||'').trim()));let t=hs[0]||null;let placed=false;if(t){let box=t.closest('.hp-listing__action,.hp-listing__actions,.hp-listing__action--message,.hp-block')||t.parentElement;if(box&&box.parentNode){box.parentNode.insertBefore(cta,box.nextSibling);placed=true;}}if(!placed){const selectors=['.hp-listing__actions','.hp-listing__sidebar','.hp-page__sidebar','.hp-listing__details','.hp-listing__content','.hp-listing'];for(const s of selectors){const el=document.querySelector(s);if(el){el.appendChild(cta);placed=true;break;}}}if(!placed){const article=document.querySelector('article.hp-listing,article.hentry,main article,main');if(article){const h=article.querySelector('h1');if(h&&h.parentNode)h.parentNode.insertBefore(cta,h.nextSibling);else article.insertBefore(cta,article.firstChild);placed=true;}}cta.style.display='block';cta.style.visibility='visible';}
  if(!modal)return;
  const form=document.getElementById('ua-hpnp-form'),city=document.getElementById('ua-hpnp-city'),cityRef=document.getElementById('ua-hpnp-city-ref'),cityName=document.getElementById('ua-hpnp-city-name'),cityList=document.getElementById('ua-hpnp-city-list'),wh=document.getElementById('ua-hpnp-wh'),whValue=document.getElementById('ua-hpnp-wh-value'),whList=document.getElementById('ua-hpnp-wh-list'),street=document.getElementById('ua-hpnp-street'),streetRef=document.getElementById('ua-hpnp-street-ref'),streetList=document.getElementById('ua-hpnp-street-list'),deliveryType=document.getElementById('ua-hpnp-delivery-type'),whWrap=document.getElementById('ua-hpnp-wh-wrap'),addressWrap=document.getElementById('ua-hpnp-address-wrap'),msg=document.getElementById('ua-hpnp-msg'),submit=document.getElementById('ua-hpnp-submit');
  let warehouses=[],timer,streetTimer;
