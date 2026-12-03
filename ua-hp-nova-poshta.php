@@ -4,7 +4,7 @@
  * Plugin URI: https://uaserver.pp.ua/
  * Update URI: https://github.com/portallcomua/UA-HP-Nova-Poshta
  * Description: Person-to-person Nova Poshta delivery requests for HivePress listings.
- * Version: 1.3.4
+ * Version: 1.3.5
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: UAServer
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'UA_HPNP_VERSION', '1.3.4' );
+define( 'UA_HPNP_VERSION', '1.3.5' );
 define( 'UA_HPNP_FILE', __FILE__ );
 define( 'UA_HPNP_BASENAME', plugin_basename( __FILE__ ) );
 define( 'UA_HPNP_REPOSITORY', 'portallcomua/UA-HP-Nova-Poshta' );
@@ -116,6 +116,26 @@ final class UA_HP_Nova_Poshta {
 			'Warehouse' => 'Відділення',
 			'Comment' => 'Коментар',
 			'Open plugin settings' => 'Налаштування плагіна',
+			'Loading...' => 'Завантаження...',
+			'Type branch number or address...' => 'Введіть номер відділення або адресу...',
+			'No branches found' => 'Відділень не знайдено',
+			'New delivery request' => '📦 НОВЕ ЗАМОВЛЕННЯ — НОВА ПОШТА',
+			'Listing:' => 'Оголошення:',
+			'Buyer:' => 'Покупець:',
+			'Phone:' => 'Телефон:',
+			'City:' => 'Місто:',
+			'Courier delivery:' => 'Адресна доставка:',
+			'building' => 'буд.',
+			'apartment' => 'кв.',
+			'Parcel locker:' => 'Поштомат:',
+			'Branch:' => 'Відділення:',
+			'Comment:' => 'Коментар:',
+			'New Nova Poshta delivery order:' => 'Нове замовлення з доставкою Новою Поштою:',
+			'Listing URL:' => 'Посилання на оголошення:',
+			'The selected street could not be verified. Please select it again.' => 'Не вдалося перевірити вибрану вулицю. Оберіть її повторно.',
+			'The selected Nova Poshta warehouse could not be verified. Please select it again.' => 'Не вдалося перевірити вибране відділення Нової Пошти. Оберіть його повторно.',
+			'Could not save the order.' => 'Не вдалося зберегти замовлення.',
+			'Invalid city reference.' => 'Некоректний ідентифікатор населеного пункту.',
 		);
 		if ( $is_uk ) {
 			return isset( $strings[ $key ] ) ? $strings[ $key ] : $key;
@@ -311,6 +331,9 @@ final class UA_HP_Nova_Poshta {
 				'processing' => self::t( 'Processing...' ),
 				'confirm' => self::t( 'Confirm order' ),
 				'error' => self::t( 'Something went wrong. Please try again.' ),
+				'loading' => self::t( 'Loading...' ),
+				'warehousePlaceholder' => self::t( 'Type branch number or address...' ),
+				'noWarehouses' => self::t( 'No branches found' ),
 			),
 		);
 		return 'window.UAHPNP=' . wp_json_encode( $config ) . ';' . <<<'JS'
@@ -326,13 +349,13 @@ document.addEventListener('DOMContentLoaded',function(){
  function list(el,items,label,onPick){el.innerHTML='';items.forEach(item=>{const li=document.createElement('li');li.textContent=label(item);li.addEventListener('click',()=>onPick(item));el.appendChild(li);});el.style.display=items.length?'block':'none';}
  function updateType(){const isAddress=deliveryType.value==='address';whWrap.style.display=isAddress?'none':'block';addressWrap.style.display=isAddress?'block':'none';}
  deliveryType.addEventListener('change',updateType);updateType();
- city.addEventListener('input',()=>{clearTimeout(timer);cityRef.value='';cityName.value='';wh.value='';whValue.value='';street.value='';streetRef.value='';wh.disabled=true;warehouses=[];if(city.value.trim().length<2){cityList.style.display='none';return;}timer=setTimeout(()=>post('ua_hpnp_cities',{query:city.value.trim()}).then(r=>{if(!r.success){cityList.style.display='none';return;}list(cityList,r.data,x=>x.Present||x.MainDescription,x=>{city.value=x.Present||x.MainDescription;cityName.value=city.value;cityRef.value=x.DeliveryCity;cityList.style.display='none';wh.disabled=true;wh.placeholder='Loading...';post('ua_hpnp_warehouses',{city_ref:cityRef.value}).then(w=>{warehouses=w.success?w.data:[];wh.disabled=!warehouses.length;wh.placeholder=warehouses.length?'Введіть номер або адресу...':'Відділень не знайдено';});});}),300);});
+ city.addEventListener('input',()=>{clearTimeout(timer);cityRef.value='';cityName.value='';wh.value='';whValue.value='';street.value='';streetRef.value='';wh.disabled=true;warehouses=[];if(city.value.trim().length<2){cityList.style.display='none';return;}timer=setTimeout(()=>post('ua_hpnp_cities',{query:city.value.trim()}).then(r=>{if(!r.success){cityList.style.display='none';return;}list(cityList,r.data,x=>x.Present||x.MainDescription,x=>{city.value=x.Present||x.MainDescription;cityName.value=city.value;cityRef.value=x.DeliveryCity;cityList.style.display='none';wh.disabled=true;wh.placeholder=cfg.texts.loading;post('ua_hpnp_warehouses',{city_ref:cityRef.value}).then(w=>{warehouses=w.success?w.data:[];wh.disabled=!warehouses.length;wh.placeholder=warehouses.length?cfg.texts.warehousePlaceholder:cfg.texts.noWarehouses;});});}),300);});
  function filteredWarehouses(){const q=wh.value.toLowerCase(),type=deliveryType.value;return warehouses.filter(x=>{const postomat=(x.CategoryOfWarehouse||'').toLowerCase().includes('postomat')||(x.Description||'').toLowerCase().includes('поштомат');return (type==='postomat'?postomat:!postomat)&&((x.Description||'').toLowerCase().includes(q));}).slice(0,60);}
  function showWarehouses(){list(whList,filteredWarehouses(),x=>x.Description,x=>{wh.value=x.Description;whValue.value=x.Ref;whList.style.display='none';});}
  wh.addEventListener('focus',showWarehouses);wh.addEventListener('input',()=>{whValue.value='';showWarehouses();});
  street.addEventListener('input',()=>{clearTimeout(streetTimer);streetRef.value='';if(street.value.trim().length<2||!cityRef.value){streetList.style.display='none';return;}streetTimer=setTimeout(()=>post('ua_hpnp_streets',{city_ref:cityRef.value,query:street.value.trim()}).then(r=>{if(!r.success){streetList.style.display='none';return;}list(streetList,r.data,x=>x.Present||x.Description||x.StreetName,x=>{street.value=x.Present||x.Description||x.StreetName;streetRef.value=x.Ref;streetList.style.display='none';});}),300);});
  document.addEventListener('click',e=>{if(!city.contains(e.target)&&!cityList.contains(e.target))cityList.style.display='none';if(!wh.contains(e.target)&&!whList.contains(e.target))whList.style.display='none';if(!street.contains(e.target)&&!streetList.contains(e.target))streetList.style.display='none';});
- form.addEventListener('submit',e=>{e.preventDefault();const isAddress=deliveryType.value==='address';if(!cityRef.value||(isAddress?!streetRef.value:!whValue.value)){alert(cfg.texts.select);return;}submit.disabled=true;submit.textContent=cfg.texts.processing;msg.style.display='none';const data={};new FormData(form).forEach((v,k)=>data[k]=v);post('ua_hpnp_submit',data).then(r=>{msg.style.display='block';msg.style.background=r.success?'#e3f5e8':'#fde8e8';msg.textContent=r.data||cfg.texts.error;if(r.success){form.reset();warehouses=[];cityRef.value='';wh.disabled=true;submit.style.display='none';}else{submit.disabled=false;submit.textContent=cfg.texts.confirm;}}).catch(()=>{msg.style.display='block';msg.textContent=cfg.texts.error;submit.disabled=false;submit.textContent=cfg.texts.confirm;});});
+ if(form)form.addEventListener('submit',e=>{e.preventDefault();const isAddress=deliveryType.value==='address';if(!cityRef.value||(isAddress?!streetRef.value:!whValue.value)){alert(cfg.texts.select);return;}submit.disabled=true;submit.textContent=cfg.texts.processing;msg.style.display='none';const data={};new FormData(form).forEach((v,k)=>data[k]=v);post('ua_hpnp_submit',data).then(r=>{msg.style.display='block';msg.style.background=r.success?'#e3f5e8':'#fde8e8';msg.textContent=r.data||cfg.texts.error;if(r.success){form.reset();warehouses=[];cityRef.value='';wh.disabled=true;submit.style.display='none';}else{submit.disabled=false;submit.textContent=cfg.texts.confirm;}}).catch(()=>{msg.style.display='block';msg.textContent=cfg.texts.error;submit.disabled=false;submit.textContent=cfg.texts.confirm;});});
 });
 JS;
 	}
@@ -373,12 +396,19 @@ JS;
 		) );
 	}
 
+	private function can_order_listing( $listing_id ) {
+		if ( current_user_can( 'manage_options' ) ) {
+			return true;
+		}
+		return (int) get_post_field( 'post_author', $listing_id ) !== get_current_user_id();
+	}
+
 	public function render_listing_button() {
 		if ( $this->listing_button_rendered || is_admin() || ! is_singular( 'hp_listing' ) ) {
 			return;
 		}
 		$listing_id = get_queried_object_id();
-		if ( ! $listing_id || (int) get_post_field( 'post_author', $listing_id ) === get_current_user_id() ) {
+		if ( ! $listing_id || ! $this->can_order_listing( $listing_id ) ) {
 			return;
 		}
 		$this->listing_button_rendered = true;
@@ -390,7 +420,7 @@ JS;
 			return;
 		}
 		$listing_id = get_queried_object_id();
-		if ( ! $listing_id || (int) get_post_field( 'post_author', $listing_id ) === get_current_user_id() ) {
+		if ( ! $listing_id || ! $this->can_order_listing( $listing_id ) ) {
 			return;
 		}
 		?>
@@ -505,7 +535,7 @@ JS;
 		$this->verify_ajax();
 		$city_ref = isset( $_POST['city_ref'] ) ? sanitize_text_field( wp_unslash( $_POST['city_ref'] ) ) : '';
 		if ( ! preg_match( '/^[a-f0-9-]{20,}$/i', $city_ref ) ) {
-			wp_send_json_error( 'Invalid city reference.', 400 );
+			wp_send_json_error( self::t( 'Invalid city reference.' ), 400 );
 		}
 		$cache_key = 'ua_hpnp_wh_' . md5( $city_ref );
 		$cached = get_transient( $cache_key );
@@ -543,7 +573,7 @@ JS;
 		}
 		$buyer_id = get_current_user_id();
 		$seller_id = (int) $listing->post_author;
-		if ( $buyer_id === $seller_id ) {
+		if ( $buyer_id === $seller_id && ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error( self::t( 'You cannot order your own listing.' ), 403 );
 		}
 		$warehouse_name = '';
@@ -554,7 +584,7 @@ JS;
 			}
 			$street_name = $this->find_street_name( $city_ref, $street_ref, $street_query );
 			if ( '' === $street_name ) {
-				wp_send_json_error( 'The selected street could not be verified. Please select it again.', 400 );
+				wp_send_json_error( self::t( 'The selected street could not be verified. Please select it again.' ), 400 );
 			}
 		} else {
 			if ( 'postomat' === $delivery_type && ! $this->site_is_pro() ) {
@@ -565,7 +595,7 @@ JS;
 			}
 			$warehouse_name = $this->find_warehouse_name( $city_ref, $warehouse_ref, $delivery_type );
 			if ( '' === $warehouse_name ) {
-				wp_send_json_error( 'The selected Nova Poshta warehouse could not be verified. Please select it again.', 400 );
+				wp_send_json_error( self::t( 'The selected Nova Poshta warehouse could not be verified. Please select it again.' ), 400 );
 			}
 		}
 		$order_id = wp_insert_post( array(
@@ -575,7 +605,7 @@ JS;
 			'post_title' => sprintf( 'NP %s — %s', wp_date( 'Y-m-d H:i' ), $listing->post_title ),
 		), true );
 		if ( is_wp_error( $order_id ) ) {
-			wp_send_json_error( 'Could not save the order.', 500 );
+			wp_send_json_error( self::t( 'Could not save the order.' ), 500 );
 		}
 		$meta = array(
 			'_ua_hpnp_listing_id' => $listing_id,
@@ -597,25 +627,28 @@ JS;
 		foreach ( $meta as $key => $value ) {
 			update_post_meta( $order_id, $key, $value );
 		}
-		$text = "📦 НОВЕ ЗАМОВЛЕННЯ — НОВА ПОШТА\n\n";
-		$text .= "Оголошення: " . $listing->post_title . "\n";
-		$text .= "Покупець: " . $name . "\nТелефон: " . $phone . "\n";
-		$text .= "Місто: " . $city . "\n";
+		$text = self::t( 'New delivery request' ) . "\n\n";
+		$text .= self::t( 'Listing:' ) . ' ' . $listing->post_title . "\n";
+		$text .= self::t( 'Buyer:' ) . ' ' . $name . "\n" . self::t( 'Phone:' ) . ' ' . $phone . "\n";
+		$text .= self::t( 'City:' ) . ' ' . $city . "\n";
 		if ( 'address' === $delivery_type ) {
-			$text .= "Адресна доставка: " . $street_name . ', буд. ' . $building . ( $apartment ? ', кв. ' . $apartment : '' ) . "\n";
+			$text .= self::t( 'Courier delivery:' ) . ' ' . $street_name . ', ' . self::t( 'building' ) . ' ' . $building . ( $apartment ? ', ' . self::t( 'apartment' ) . ' ' . $apartment : '' ) . "\n";
 		} else {
-			$text .= ( 'postomat' === $delivery_type ? 'Поштомат: ' : 'Відділення: ' ) . $warehouse_name . "\n";
+			$text .= ( 'postomat' === $delivery_type ? self::t( 'Parcel locker:' ) : self::t( 'Branch:' ) ) . ' ' . $warehouse_name . "\n";
 		}
 		if ( $note ) {
-			$text .= "Коментар: " . $note . "\n";
+			$text .= self::t( 'Comment:' ) . ' ' . $note . "\n";
 		}
-		$this->send_hivepress_message( $buyer_id, $seller_id, $listing_id, $text );
+		// HivePress does not support a self-conversation; the admin's own listing is still saved and emailed.
+		if ( $buyer_id !== $seller_id ) {
+			$this->send_hivepress_message( $buyer_id, $seller_id, $listing_id, $text );
+		}
 		$seller = get_userdata( $seller_id );
 		if ( $seller && is_email( $seller->user_email ) ) {
 			wp_mail(
 				$seller->user_email,
-				'Нове замовлення з доставкою Новою Поштою: ' . $listing->post_title,
-				$text . "\nПосилання на оголошення: " . get_permalink( $listing_id )
+				self::t( 'New Nova Poshta delivery order:' ) . ' ' . $listing->post_title,
+				$text . "\n" . self::t( 'Listing URL:' ) . ' ' . get_permalink( $listing_id )
 			);
 		}
 		wp_send_json_success( self::t( 'Order placed. The seller has received the details.' ) );
@@ -661,8 +694,14 @@ JS;
 		}
 		try {
 			$message_class = 'HivePress\\Models\\Message';
+			$sender = get_userdata( $buyer_id );
+			if ( ! $sender || ! is_email( $sender->user_email ) ) {
+				return false;
+			}
 			$message = ( new $message_class() )->fill( array(
 				'sender' => $buyer_id,
+				'sender__display_name' => $sender->display_name,
+				'sender__email' => $sender->user_email,
 				'recipient' => $seller_id,
 				'listing' => $listing_id,
 				'text' => $text,
