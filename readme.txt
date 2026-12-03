@@ -4,7 +4,7 @@ Tags: hivepress, nova-poshta, delivery, shipping
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.3.5
+Stable tag: 1.3.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -31,6 +31,10 @@ Integrates with UA Project Manager Pay Box for Freemius and Privat Konvert payme
 Recommended price: $19.99 one-time for one website. Configure the Freemius plan as a one-time lifetime purchase and set the UA Project Manager service duration to 9999 days. Freemius payment is activated automatically after webhook confirmation. Privat Konvert requires manual payment confirmation in UA Project Manager.
 
 == Changelog ==
+
+= 1.3.6 =
+* Complete Ukrainian and English localization for admin order details and API errors.
+* Check all administrator accounts for site-wide PRO entitlement.
 
 = 1.3.5 =
 * Allow administrators to submit delivery requests for their own listings.
