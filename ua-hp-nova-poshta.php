@@ -4,7 +4,7 @@
  * Plugin URI: https://uaserver.pp.ua/
  * Update URI: https://github.com/portallcomua/UA-HP-Nova-Poshta
  * Description: Person-to-person Nova Poshta delivery requests for HivePress listings.
- * Version: 1.4.0
+ * Version: 1.4.1
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: UAServer
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'UA_HPNP_VERSION', '1.4.0' );
+define( 'UA_HPNP_VERSION', '1.4.1' );
 define( 'UA_HPNP_FILE', __FILE__ );
 define( 'UA_HPNP_BASENAME', plugin_basename( __FILE__ ) );
 define( 'UA_HPNP_REPOSITORY', 'portallcomua/UA-HP-Nova-Poshta' );
@@ -43,6 +43,8 @@ final class UA_HP_Nova_Poshta {
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_paybox_assets' ) );
 		add_action( 'plugins_loaded', array( $this, 'register_paybox_service' ), 30 );
 
+		add_filter( 'hivepress/v1/templates/listing_view_page', array( $this, 'add_listing_button' ), 100 );
+		add_filter( 'the_content', array( $this, 'append_listing_button' ), 99 );
 		add_action( 'wp_footer', array( $this, 'render_modal' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 
@@ -377,7 +379,7 @@ JS;
 			return $content;
 		}
 		$button = '<div class="ua-hpnp-listing-action" style="margin:16px 0"><button type="button" class="hp-button hp-button--primary button button-primary ua-hpnp-buy" data-ua-hpnp-open="1">' . esc_html( self::t( 'Buy with delivery (Nova Poshta)' ) ) . '</button></div>';
-		return $button . $content;
+		return $content . $button;
 	}
 
 	public function add_listing_button( $template ) {
