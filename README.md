@@ -50,7 +50,12 @@ The interface supports Ukrainian and English. Ukrainian is selected for the `uk`
 
 ## Current version
 
-The current development version is 1.3.5. The GitHub Actions release workflow runs PHP syntax validation, creates an installable ZIP and publishes a release.
+The current development version is 1.3.6. The GitHub Actions release workflow runs PHP syntax validation, creates an installable ZIP and publishes a release.
+
+## Version 1.3.6 fixes
+
+- Completes Ukrainian/English localization for administration, API errors and saved order details.
+- Removes the administrator lookup limit when checking site-wide PRO entitlement.
 
 ## Version 1.3.5 fixes
 
