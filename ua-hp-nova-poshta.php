@@ -4,7 +4,7 @@
  * Plugin URI: https://uaserver.pp.ua/
  * Update URI: https://github.com/portallcomua/UA-HP-Nova-Poshta
  * Description: Person-to-person Nova Poshta delivery requests for HivePress listings.
- * Version: 1.6.1
+ * Version: 1.6.2
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: UAServer
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'UA_HPNP_VERSION', '1.6.1' );
+define( 'UA_HPNP_VERSION', '1.6.2' );
 define( 'UA_HPNP_FILE', __FILE__ );
 define( 'UA_HPNP_BASENAME', plugin_basename( __FILE__ ) );
 define( 'UA_HPNP_REPOSITORY', 'portallcomua/UA-HP-Nova-Poshta' );
@@ -399,9 +399,20 @@ final class UA_HP_Nova_Poshta {
 		if ( ! is_singular( 'hp_listing' ) ) {
 			return;
 		}
-		wp_register_script( 'ua-hpnp-front', false, array(), UA_HPNP_VERSION, true );
-		wp_enqueue_script( 'ua-hpnp-front' );
-		wp_add_inline_script( 'ua-hpnp-front', $this->frontend_js() );
+		wp_enqueue_script( 'ua-hpnp-front', plugins_url( 'assets/js/frontend.js', UA_HPNP_FILE ), array(), UA_HPNP_VERSION, true );
+		$config = array(
+			'ajax' => admin_url( 'admin-ajax.php' ),
+			'texts' => array(
+				'select' => self::t( 'Please select a city and warehouse from the suggestions.' ),
+				'processing' => self::t( 'Processing...' ),
+				'confirm' => self::t( 'Confirm order' ),
+				'error' => self::t( 'Something went wrong. Please try again.' ),
+				'loading' => self::t( 'Loading...' ),
+				'warehousePlaceholder' => self::t( 'Type branch number or address...' ),
+				'noWarehouses' => self::t( 'No branches found' ),
+			),
+		);
+		wp_add_inline_script( 'ua-hpnp-front', 'window.UAHPNP=' . wp_json_encode( $config ) . ';', 'before' );
 		wp_register_style( 'ua-hpnp-front', false, array(), UA_HPNP_VERSION );
 		wp_enqueue_style( 'ua-hpnp-front' );
 		wp_add_inline_style( 'ua-hpnp-front', '.ua-hpnp-floating-order{position:static;display:block;width:100%;box-sizing:border-box;margin:12px 0;padding:12px 16px;background:#2271b1;color:#fff;font-weight:600;cursor:pointer;border:0;border-radius:5px;text-align:center}.ua-hpnp-floating-order:hover{background:#135e96;color:#fff}.ua-hpnp-modal{display:none;position:fixed;inset:0;z-index:999999;background:rgba(0,0,0,.65);overflow:auto;padding:30px 12px}.ua-hpnp-modal.is-open{display:block}.ua-hpnp-window{max-width:520px;margin:4vh auto;background:#fff;border-radius:8px;padding:24px;position:relative;color:#222}.ua-hpnp-window input,.ua-hpnp-window textarea{width:100%;box-sizing:border-box;margin-top:5px}.ua-hpnp-field{margin:0 0 14px;position:relative}.ua-hpnp-field select{width:100%;padding:9px;margin-top:5px}.ua-hpnp-results{display:none;position:absolute;z-index:10;top:100%;left:0;right:0;max-height:190px;overflow:auto;background:#fff;border:1px solid #ccc;list-style:none;margin:0;padding:0}.ua-hpnp-results li{padding:9px 11px;cursor:pointer;border-bottom:1px solid #eee}.ua-hpnp-results li:hover{background:#f2f2f2}.ua-hpnp-close{position:absolute;right:12px;top:8px;border:0;background:none;font-size:26px;cursor:pointer}.ua-hpnp-submit{width:100%;min-height:42px}.ua-hpnp-message{display:none;padding:10px;margin:12px 0;border-radius:4px}.ua-hpnp-buy{display:block;width:100%;margin-top:10px;background:#2271b1;color:#fff;border:0;padding:12px 16px;border-radius:5px;font-weight:600;text-align:center}.ua-hpnp-buy:hover{background:#135e96;color:#fff}' );
@@ -634,7 +645,8 @@ JS;
 			wp_send_json_error( self::t( 'Invalid city reference.' ), 400 );
 		}
 		if ( ! in_array( $type, array( 'branch', 'postomat' ), true ) ) { $type = 'branch'; }
-		$cache_key = 'ua_hpnp_wh_v2_' . md5( $city_ref . '|' . mb_strtolower( $query, 'UTF-8' ) . '|' . $type );
+		$normalized_query = function_exists( 'mb_strtolower' ) ? mb_strtolower( $query, 'UTF-8' ) : strtolower( $query );
+		$cache_key = 'ua_hpnp_wh_v2_' . md5( $city_ref . '|' . $normalized_query . '|' . $type );
 		$cached = get_transient( $cache_key );
 		if ( false !== $cached ) { wp_send_json_success( $cached ); }
 		$compact = array();
@@ -652,7 +664,7 @@ JS;
 				if ( empty( $item['Ref'] ) ) { continue; }
 				$category = sanitize_text_field( $item['CategoryOfWarehouse'] ?? '' );
 				$description = sanitize_text_field( $item['Description'] ?? '' );
-				$is_postomat = false !== stripos( $category, 'postomat' ) || false !== mb_stripos( $description, 'поштомат', 0, 'UTF-8' );
+				$is_postomat = false !== stripos( $category, 'postomat' ) || ( function_exists( 'mb_stripos' ) ? false !== mb_stripos( $description, 'поштомат', 0, 'UTF-8' ) : false !== stripos( $description, 'поштомат' ) );
 				if ( ( 'postomat' === $type ) !== $is_postomat ) { continue; }
 				$compact[] = array(
 					'Ref' => sanitize_text_field( $item['Ref'] ),
@@ -987,8 +999,10 @@ JS;
 		}
 		foreach ( $data as $warehouse ) {
 			if ( isset( $warehouse['Ref'] ) && hash_equals( (string) $warehouse['Ref'], (string) $warehouse_ref ) ) {
-				$category = mb_strtolower( (string) ( $warehouse['CategoryOfWarehouse'] ?? '' ), 'UTF-8' );
-				$description = mb_strtolower( (string) ( $warehouse['Description'] ?? '' ), 'UTF-8' );
+				$category_raw = (string) ( $warehouse['CategoryOfWarehouse'] ?? '' );
+				$description_raw = (string) ( $warehouse['Description'] ?? '' );
+				$category = function_exists( 'mb_strtolower' ) ? mb_strtolower( $category_raw, 'UTF-8' ) : strtolower( $category_raw );
+				$description = function_exists( 'mb_strtolower' ) ? mb_strtolower( $description_raw, 'UTF-8' ) : strtolower( $description_raw );
 				$is_postomat = false !== strpos( $category, 'postomat' ) || false !== strpos( $description, 'поштомат' );
 				if ( ( 'postomat' === $delivery_type ) !== $is_postomat ) { return ''; }
 				return sanitize_text_field( $warehouse['Description'] ?? '' );
