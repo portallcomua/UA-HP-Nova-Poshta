@@ -7,6 +7,7 @@ on:
       - main
     paths:
       - 'ua-hp-nova-poshta.php'
+      - 'assets/**'
       - 'README.md'
       - 'readme.txt'
       - '.github/workflows/auto-release.yml'
@@ -60,6 +61,7 @@ jobs:
           set -e
           mkdir -p build/ua-hp-nova-poshta
           cp ua-hp-nova-poshta.php README.md readme.txt build/ua-hp-nova-poshta/
+          cp -R assets build/ua-hp-nova-poshta/
           cd build
           zip -qr ../ua-hp-nova-poshta.zip ua-hp-nova-poshta
           unzip -t ../ua-hp-nova-poshta.zip
