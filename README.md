@@ -2,12 +2,14 @@
 
 WordPress / HivePress integration for person-to-person Nova Poshta delivery orders.
 
-## Current version: 1.6.0
+## Current version: 1.6.2
 
 - Guest AJAX endpoints for settlement, warehouse, street search and order submission.
 - Separate Nova Poshta delivery city reference and settlement reference.
 - Hidden address fields are enabled/required only for courier-to-address delivery.
-- Warehouse lists are paginated and cached in a compact form; order validation checks the cache first.
+- Warehouse search runs through Nova Poshta FindByString with paginated server-side loading and a versioned `ua_hpnp_wh_v2_` cache.
+- Frontend checkout uses a standalone script file, readyState initialization, delegated modal clicks, keyboard-selectable results and visible network/API errors.
+- Guest orders using an existing email are linked to that account without automatic login; the buyer receives the order details by email.
 - Seller order cabinet: `[ua_hpnp_seller_orders]`.
 - Buyer order cabinet: `[ua_hpnp_buyer_orders]`; the plugin creates `/my-orders/` and `/seller-orders/` pages on activation.
 - Seller enters the TTN created under their own Nova Poshta account. The plugin does not create shipments or collect COD money.
