@@ -1,0 +1,45 @@
+.ua-hpnp-floating-order,.ua-hpnp-buy{display:block;width:100%;box-sizing:border-box;margin:12px 0;padding:12px 16px;background:#2271b1;color:#fff!important;font-weight:600;font-size:15px;line-height:1.3;cursor:pointer;border:0;border-radius:6px;text-align:center;text-decoration:none;transition:background .15s ease}
+.ua-hpnp-floating-order:hover,.ua-hpnp-buy:hover{background:#135e96;color:#fff!important}
+.ua-hpnp-modal{display:none;position:fixed;inset:0;z-index:999999;background:rgba(15,23,42,.68);overflow-y:auto;padding:24px 12px;box-sizing:border-box}
+.ua-hpnp-modal.is-open{display:block}
+.ua-hpnp-window{max-width:540px;margin:3vh auto;background:#fff;border-radius:10px;padding:24px;position:relative;color:#1e293b;box-shadow:0 20px 50px rgba(0,0,0,.25);box-sizing:border-box}
+.ua-hpnp-window h2{margin:0 28px 8px 0;font-size:20px;line-height:1.3;color:#0f172a}
+.ua-hpnp-window p{margin:0 0 14px;font-size:14px;line-height:1.5;color:#475569}
+.ua-hpnp-field{margin:0 0 14px;position:relative}
+.ua-hpnp-field label{display:block;font-weight:600;font-size:14px;color:#1e293b;margin:0}
+.ua-hpnp-window input,.ua-hpnp-window textarea,.ua-hpnp-window select{width:100%;box-sizing:border-box;margin-top:6px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#0f172a;font-size:14px;line-height:1.4}
+.ua-hpnp-window input:focus,.ua-hpnp-window textarea:focus,.ua-hpnp-window select:focus{outline:2px solid #2271b1;outline-offset:1px;border-color:#2271b1}
+.ua-hpnp-window input:disabled{background:#f1f5f9;color:#64748b;cursor:not-allowed}
+.ua-hpnp-results{display:none;position:absolute;z-index:20;top:100%;left:0;right:0;max-height:220px;overflow-y:auto;background:#fff;border:1px solid #cbd5e1;border-top:0;border-radius:0 0 6px 6px;box-shadow:0 10px 25px rgba(0,0,0,.12);list-style:none;margin:0;padding:0}
+.ua-hpnp-results li{padding:10px 12px;cursor:pointer;border-bottom:1px solid #f1f5f9;color:#0f172a;font-size:13px;line-height:1.4}
+.ua-hpnp-results li:last-child{border-bottom:0}
+.ua-hpnp-results li:hover,.ua-hpnp-results li.is-active{background:#eff6ff;color:#1d4ed8}
+.ua-hpnp-close{position:absolute;right:12px;top:10px;border:0;background:transparent;color:#475569;font-size:26px;line-height:1;cursor:pointer;padding:4px 8px}
+.ua-hpnp-close:hover{color:#0f172a}
+.ua-hpnp-submit{width:100%;min-height:44px;padding:12px 16px;background:#2271b1;color:#fff;border:0;border-radius:6px;font-size:15px;font-weight:600;cursor:pointer}
+.ua-hpnp-submit:hover{background:#135e96}
+.ua-hpnp-submit:disabled{opacity:.65;cursor:wait}
+.ua-hpnp-message{display:none;padding:12px 14px;margin:12px 0;border-radius:6px;font-size:14px;line-height:1.45;border:1px solid transparent}
+.ua-hpnp-message.is-error{display:block;background:#fef2f2;color:#991b1b;border-color:#fecaca}
+.ua-hpnp-message.is-success{display:block;background:#f0fdf4;color:#166534;border-color:#bbf7d0}
+.ua-hpnp-hint{display:block;margin-top:5px;font-size:12px;color:#64748b}
+.ua-hpnp-hint.is-error{color:#b91c1c}
+.ua-hpnp-card,.ua-hpnp-orders,.ua-hpnp-account{background:#fff;color:#1e293b;border:1px solid #dcdcde;border-radius:10px;padding:18px;margin:16px auto;max-width:1120px;box-sizing:border-box}
+.ua-hpnp-card h2,.ua-hpnp-orders h3,.ua-hpnp-account h2{margin-top:0}
+.ua-hpnp-scroll{overflow-x:auto}
+.ua-hpnp-table{width:100%;border-collapse:collapse;font-size:14px}
+.ua-hpnp-table th,.ua-hpnp-table td{padding:10px 12px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top}
+.ua-hpnp-table th{font-weight:600;color:#334155;background:#f8fafc}
+.ua-hpnp-btn{display:inline-block;background:#2271b1;color:#fff!important;text-decoration:none!important;border:0;border-radius:5px;padding:8px 13px;font-size:13px;font-weight:600;cursor:pointer;line-height:1.3}
+.ua-hpnp-btn:hover{background:#135e96}
+.ua-hpnp-btn--secondary{background:#f1f5f9;color:#0f172a!important;border:1px solid #cbd5e1}
+.ua-hpnp-btn--secondary:hover{background:#e2e8f0}
+.ua-hpnp-ttn-form{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ua-hpnp-ttn-form input{max-width:165px;padding:7px 9px;border:1px solid #cbd5e1;border-radius:5px;font-size:13px}
+.ua-hpnp-status{font-weight:600;color:#0f172a}
+.ua-hpnp-muted{font-size:13px;color:#64748b;margin-top:10px}
+@media(max-width:650px){
+  .ua-hpnp-table{font-size:12px}
+  .ua-hpnp-table th,.ua-hpnp-table td{padding:8px 6px}
+  .ua-hpnp-window{padding:18px}
+}
