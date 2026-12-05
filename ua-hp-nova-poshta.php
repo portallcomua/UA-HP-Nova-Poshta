@@ -432,16 +432,15 @@ final class UA_HP_Nova_Poshta {
  document.addEventListener('click',e=>{const open=e.target.closest('[data-ua-hpnp-open]');if(open){e.preventDefault();if(modal){modal.classList.add('is-open');modal.setAttribute('aria-hidden','false');}}const close=e.target.closest('[data-ua-hpnp-close]');if(close&&modal){modal.classList.remove('is-open');modal.setAttribute('aria-hidden','true');}});
  document.addEventListener('keydown',e=>{if(e.key==='Escape')modal.classList.remove('is-open');});
  function post(action,extra){const send=function(nonce){const fd=new FormData();fd.append('action',action);if(nonce)fd.append('nonce',nonce);Object.keys(extra||{}).forEach(k=>fd.append(k,extra[k]));return fetch(cfg.ajax,{method:'POST',credentials:'same-origin',cache:'no-store',body:fd}).then(r=>r.text().then(t=>{let j;try{j=JSON.parse(t)}catch(e){throw new Error('Сервер повернув некоректну відповідь ('+r.status+').')}if(!r.ok)throw new Error(j&&j.data?j.data:'HTTP '+r.status);return j;}));};if(action!=='ua_hpnp_submit')return send('');const fd=new FormData();fd.append('action','ua_hpnp_nonce');return fetch(cfg.ajax,{method:'POST',credentials:'same-origin',cache:'no-store',body:fd}).then(r=>r.text().then(t=>{let j;try{j=JSON.parse(t)}catch(e){throw new Error('Не вдалося оновити захисний токен.')}if(!r.ok||!j.success||!j.data||!j.data.nonce)throw new Error(j&&j.data?j.data:'Не вдалося оновити захисний токен.');return send(j.data.nonce);}));}
- function list(el,items,label,onPick){el.innerHTML='';items.forEach(item=>{const li=document.createElement('li');li.textContent=label(item);li.addEventListener('click',()=>onPick(item));el.appendChild(li);});el.style.display=items.length?'block':'none';}
+ function list(el,items,label,onPick){el.innerHTML='';items.forEach(item=>{const li=document.createElement('li');li.textContent=label(item);li.tabIndex=0;li.setAttribute('role','option');li.addEventListener('click',()=>onPick(item));li.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onPick(item);}});el.appendChild(li);});el.style.display=items.length?'block':'none';}
  function updateType(){const isAddress=deliveryType.value==='address';whWrap.style.display=isAddress?'none':'block';addressWrap.style.display=isAddress?'block':'none';const streetInput=document.getElementById('ua-hpnp-street');if(streetInput){streetInput.disabled=!isAddress;streetInput.required=isAddress;}if(building){building.disabled=!isAddress;building.required=isAddress;}if(isAddress){wh.value='';whValue.value='';wh.disabled=true;}else{if(streetInput)streetInput.value='';streetRef.value='';if(building)building.value='';if(cityRef.value){wh.disabled=false;loadWarehouses(wh.value.trim());}}}
  deliveryType.addEventListener('change',updateType);updateType();
- city.addEventListener('input',()=>{clearTimeout(timer);cityRef.value='';settlementRef.value='';cityName.value='';wh.value='';whValue.value='';street.value='';streetRef.value='';wh.disabled=true;warehouses=[];if(city.value.trim().length<2){cityList.style.display='none';return;}timer=setTimeout(()=>post('ua_hpnp_cities',{query:city.value.trim()}).then(r=>{if(!r.success){cityList.style.display='none';msg.style.display='block';msg.textContent=r.data||cfg.texts.error;return;}list(cityList,r.data,x=>x.Present||x.MainDescription,x=>{city.value=x.Present||x.MainDescription;cityName.value=city.value;cityRef.value=x.DeliveryCity||'';settlementRef.value=x.Ref||'';cityList.style.display='none';wh.disabled=true;if(!cityRef.value){wh.placeholder=cfg.texts.noWarehouses;return;}wh.placeholder=cfg.texts.loading;wh.disabled=false;loadWarehouses('');});}),300);});
+ city.addEventListener('input',()=>{clearTimeout(timer);cityRef.value='';settlementRef.value='';cityName.value='';wh.value='';whValue.value='';street.value='';streetRef.value='';wh.disabled=true;warehouses=[];if(city.value.trim().length<2){cityList.style.display='none';return;}timer=setTimeout(()=>post('ua_hpnp_cities',{query:city.value.trim()}).then(r=>{if(!r.success){cityList.style.display='none';showMessage(r.data||cfg.texts.error);return;}list(cityList,r.data,x=>x.Present||x.MainDescription,x=>{city.value=x.Present||x.MainDescription;cityName.value=city.value;cityRef.value=x.DeliveryCity||'';settlementRef.value=x.Ref||'';cityList.style.display='none';wh.disabled=true;if(!cityRef.value){wh.placeholder=cfg.texts.noWarehouses;return;}wh.placeholder=cfg.texts.loading;wh.disabled=false;loadWarehouses('');});}).catch(e=>showMessage(e.message)),300);});
  function showWarehouses(){list(whList,warehouses,x=>x.Description,x=>{wh.value=x.Description;whValue.value=x.Ref;whList.style.display='none';});}
  function loadWarehouses(query){if(!cityRef.value)return;whList.style.display='block';whList.innerHTML='<li>'+cfg.texts.loading+'</li>';post('ua_hpnp_warehouses',{city_ref:cityRef.value,query:query||'',delivery_type:deliveryType.value}).then(w=>{if(!w.success)throw new Error(w.data||cfg.texts.error);warehouses=Array.isArray(w.data)?w.data:[];wh.disabled=false;wh.placeholder=warehouses.length?cfg.texts.warehousePlaceholder:cfg.texts.noWarehouses;showWarehouses();}).catch(e=>{warehouses=[];whList.style.display='none';showMessage(e.message);});}
  let whTimer;wh.addEventListener('focus',()=>{if(cityRef.value)loadWarehouses(wh.value.trim());});wh.addEventListener('input',()=>{whValue.value='';clearTimeout(whTimer);whTimer=setTimeout(()=>loadWarehouses(wh.value.trim()),250);});
- street.addEventListener('input',()=>{clearTimeout(streetTimer);streetRef.value='';if(street.value.trim().length<2||!settlementRef.value){streetList.style.display='none';return;}streetTimer=setTimeout(()=>post('ua_hpnp_streets',{settlement_ref:settlementRef.value,query:street.value.trim()}).then(r=>{if(!r.success){streetList.style.display='none';return;}list(streetList,r.data,x=>x.Present||x.Description||x.StreetName,x=>{street.value=x.Present||x.Description||x.StreetName;streetRef.value=x.Ref;streetList.style.display='none';});}),300);});
+ street.addEventListener('input',()=>{clearTimeout(streetTimer);streetRef.value='';if(street.value.trim().length<2||!settlementRef.value){streetList.style.display='none';return;}streetTimer=setTimeout(()=>post('ua_hpnp_streets',{settlement_ref:settlementRef.value,query:street.value.trim()}).then(r=>{if(!r.success){streetList.style.display='none';showMessage(r.data||cfg.texts.error);return;}list(streetList,r.data,x=>x.Present||x.Description||x.StreetName,x=>{street.value=x.Present||x.Description||x.StreetName;streetRef.value=x.Ref;streetList.style.display='none';});}).catch(e=>showMessage(e.message)),300);});
  document.addEventListener('click',e=>{if(!city.contains(e.target)&&!cityList.contains(e.target))cityList.style.display='none';if(!wh.contains(e.target)&&!whList.contains(e.target))whList.style.display='none';if(!street.contains(e.target)&&!streetList.contains(e.target))streetList.style.display='none';});
- if(form)form.addEventListener('submit',e=>{e.preventDefault();const isAddress=deliveryType.value==='address';if(!cityRef.value||(isAddress?!streetRef.value:!whValue.value)){alert(cfg.texts.select);return;}submit.disabled=true;submit.textContent=cfg.texts.processing;msg.style.display='none';const data={};new FormData(form).forEach((v,k)=>data[k]=v);post('ua_hpnp_submit',data).then(r=>{msg.style.display='block';msg.style.background=r.success?'#e3f5e8':'#fde8e8';msg.textContent=r.data||cfg.texts.error;if(r.success){form.reset();warehouses=[];cityRef.value='';settlementRef.value='';cityName.value='';wh.disabled=true;updateType();submit.style.display='none';}else{submit.disabled=false;submit.textContent=cfg.texts.confirm;}}).catch(()=>{msg.style.display='block';msg.textContent=cfg.texts.error;submit.disabled=false;submit.textContent=cfg.texts.confirm;});});
  function showMessage(message){if(!msg)return;msg.style.display='block';msg.style.background='#fde8e8';msg.textContent=message||cfg.texts.error;}
  if(form){form.addEventListener('submit',e=>{e.preventDefault();const isAddress=deliveryType.value==='address';if(!cityRef.value||(isAddress?!streetRef.value:!whValue.value)){showMessage(cfg.texts.select);return;}submit.disabled=true;submit.textContent=cfg.texts.processing;msg.style.display='none';const data={};new FormData(form).forEach((v,k)=>data[k]=v);post('ua_hpnp_submit',data).then(r=>{msg.style.display='block';msg.style.background=r.success?'#e3f5e8':'#fde8e8';msg.textContent=r.data||cfg.texts.error;if(r.success){form.reset();warehouses=[];cityRef.value='';settlementRef.value='';cityName.value='';wh.disabled=true;updateType();submit.style.display='none';}else{submit.disabled=false;submit.textContent=cfg.texts.confirm;}}).catch(err=>{showMessage(err.message);submit.disabled=false;submit.textContent=cfg.texts.confirm;});});}
  }
@@ -702,28 +701,32 @@ JS;
 			wp_send_json_error( self::t( 'You cannot order your own listing.' ), 403 );
 		}
 		if ( ! $buyer_id ) {
-			if ( email_exists( $email ) ) {
-				$buyer_id = absint( email_exists( $email ) );
-				if ( ! $buyer_id ) { wp_send_json_error( self::t( 'Could not create your account. Please try again or contact the site administrator.' ), 500 ); }
+			$existing_user_id = email_exists( $email );
+			if ( $existing_user_id ) {
+				$buyer_id = absint( $existing_user_id );
+			} else {
+				$base_login = sanitize_user( current( explode( '@', $email ) ), true );
+				if ( '' === $base_login ) { $base_login = 'buyer'; }
+				$login = $base_login;
+				$suffix = 1;
+				while ( username_exists( $login ) ) { $login = $base_login . $suffix; $suffix++; }
+				$buyer_id = wp_insert_user( array(
+					'user_login' => $login,
+					'user_pass' => wp_generate_password( 32, true, true ),
+					'user_email' => $email,
+					'display_name' => $name,
+					'first_name' => $name,
+					'role' => 'subscriber',
+				) );
+				if ( is_wp_error( $buyer_id ) ) {
+					wp_send_json_error( self::t( 'Could not create your account. Please try again or contact the site administrator.' ), 500 );
+				}
+				update_user_meta( $buyer_id, 'billing_phone', $phone );
+				if ( function_exists( 'wp_new_user_notification' ) ) { wp_new_user_notification( $buyer_id, null, 'user' ); }
 			}
-			$base_login = sanitize_user( current( explode( '@', $email ) ), true );
-			if ( '' === $base_login ) { $base_login = 'buyer'; }
-			$login = $base_login;
-			$suffix = 1;
-			while ( username_exists( $login ) ) { $login = $base_login . $suffix; $suffix++; }
-			$buyer_id = wp_insert_user( array(
-				'user_login' => $login,
-				'user_pass' => wp_generate_password( 32, true, true ),
-				'user_email' => $email,
-				'display_name' => $name,
-				'first_name' => $name,
-				'role' => 'subscriber',
-			) );
-			if ( is_wp_error( $buyer_id ) ) {
-				wp_send_json_error( self::t( 'Could not create your account. Please try again or contact the site administrator.' ), 500 );
-			}
-			update_user_meta( $buyer_id, 'billing_phone', $phone );
-			if ( function_exists( 'wp_new_user_notification' ) ) { wp_new_user_notification( $buyer_id, null, 'user' ); }
+		}
+		if ( (int) $buyer_id === $seller_id && ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( self::t( 'You cannot order your own listing.' ), 403 );
 		}
 		$warehouse_name = '';
 		$street_name = '';
