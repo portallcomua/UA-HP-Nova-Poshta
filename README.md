@@ -10,7 +10,7 @@ WordPress / HivePress integration for person-to-person delivery requests through
 - Lifetime PRO unlocks parcel lockers and courier delivery to a street address.
 - Branches, parcel lockers, streets and settlements are selected from Nova Poshta API data; selected references are verified server-side.
 - Stores the request in WordPress admin and sends details to the seller through HivePress Messages (when available) and email.
-- Does not sell goods, collect payment for the item, calculate marketplace commissions, or create an electronic waybill / TTN. The seller sends the parcel independently.
+- Does not collect payment on the website. Buyers can submit an order as guests; a WordPress customer account is created automatically after successful validation. The seller receives an email and manages orders from the HivePress Shops seller cabinet. The seller creates the waybill in the Nova Poshta business account, enters the TTN in the order, and the plugin polls delivery status through the Nova Poshta TrackingDocument API.
 
 ## Requirements
 
@@ -25,14 +25,16 @@ WordPress / HivePress integration for person-to-person delivery requests through
 2. Open Settings → UA HP Nova Poshta.
 3. Add the Nova Poshta API key.
 4. Make sure HivePress is active.
-5. On a public listing page, the buyer must be signed in to submit a delivery request.
+5. On a public listing page, buyers can submit a delivery request while signed in or as guests. Guest buyers are registered automatically by email.
 
 ## Delivery flow
 
 1. Buyer and seller agree on the item through HivePress Messages.
 2. Buyer clicks the Nova Poshta delivery button on the listing.
 3. Buyer enters recipient name and phone number, selects a settlement, then chooses a branch, parcel locker (PRO), or courier street address (PRO).
-4. The request is saved and sent to the seller. The seller creates the shipment independently in Nova Poshta.
+4. The order is saved, a buyer account is created when needed, and the seller receives an email notification.
+5. The seller opens the **Shop account** page (`/shop-account/`), reviews the order, creates the TTN in the Nova Poshta business account, and enters the TTN number.
+6. The plugin checks tracking status approximately hourly and emails the buyer when the status changes.
 
 ## PRO and payments
 
@@ -50,7 +52,7 @@ The interface supports Ukrainian and English. Ukrainian is selected for the `uk`
 
 ## Current version
 
-The current development version is 1.3.6. The GitHub Actions release workflow runs PHP syntax validation, creates an installable ZIP and publishes a release.
+The current version is 1.5.1. The GitHub Actions release workflow runs PHP syntax validation, creates an installable ZIP and publishes a release.
 
 ## Version 1.3.6 fixes
 
@@ -75,6 +77,10 @@ The current development version is 1.3.6. The GitHub Actions release workflow ru
 - Adds a dedicated top-level Nova Poshta menu in WordPress admin.
 - Adds a theme-independent listing-content fallback for the delivery button.
 - Registers the inline-only frontend script correctly.
+
+## Seller order management and tracking
+
+The `[ua_hpnp_seller_orders]` shortcode displays each seller's own delivery orders in the HivePress Shops cabinet. The seller can review buyer contact and delivery details, add a TTN number, and open Nova Poshta tracking. The plugin checks statuses with `TrackingDocument.getStatusDocuments` on an hourly WordPress cron schedule and sends the buyer an email when the status changes. A TTN must be created in the seller's Nova Poshta account before its number is added to the order; automatic TTN creation is not enabled in this version.
 
 ## Automatic updates and releases
 
