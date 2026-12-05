@@ -145,6 +145,27 @@ final class UA_HP_Nova_Poshta {
 			'The selected Nova Poshta warehouse could not be verified. Please select it again.' => 'Не вдалося перевірити вибране відділення Нової Пошти. Оберіть його повторно.',
 			'Could not save the order.' => 'Не вдалося зберегти замовлення.',
 			'Invalid city reference.' => 'Некоректний ідентифікатор населеного пункту.',
+
+			'This email is already registered. Please log in and place the order again.' => 'Ця email-адреса вже зареєстрована. Увійдіть на сайт і повторіть замовлення.',
+			'Could not create your account. Please try again or contact the site administrator.' => 'Не вдалося створити обліковий запис. Спробуйте ще раз або зверніться до адміністратора.',
+			'Your order has been sent to the seller' => 'Ваше замовлення передано продавцю',
+			'The seller will contact you when the parcel is ready.' => 'Продавець зв’яжеться з вами, коли посилка буде готова.',
+			'Your parcel has been shipped' => 'Ваше замовлення відправлено',
+			'The seller has shipped your order. Nova Poshta tracking number:' => 'Продавець відправив ваше замовлення. Номер ТТН Нової пошти:',
+			'Nova Poshta delivery status updated' => 'Оновлено статус доставки Новою поштою',
+			'Your parcel status:' => 'Статус вашої посилки:',
+			'Tracking number:' => 'Номер ТТН:',
+			'Замовлення Новою поштою' => 'Замовлення Новою поштою',
+			'Поки що нових замовлень немає.' => 'Поки що нових замовлень немає.',
+			'Товар' => 'Товар',
+			'Покупець' => 'Покупець',
+			'Доставка' => 'Доставка',
+			'Статус' => 'Статус',
+			'Відстежити' => 'Відстежити',
+			'Введіть номер ТТН' => 'Введіть номер ТТН',
+			'Зберегти ТТН' => 'Зберегти ТТН',
+			'Після створення ТТН у кабінеті Нової пошти додайте її номер до замовлення. Статуси перевіряються автоматично приблизно раз на годину.' => 'Після створення ТТН у кабінеті Нової пошти додайте її номер до замовлення. Статуси перевіряються автоматично приблизно раз на годину.',
+
 		);
 		if ( $is_uk ) {
 			return isset( $strings[ $key ] ) ? $strings[ $key ] : $key;
