@@ -4,7 +4,7 @@
  * Plugin URI: https://uaserver.pp.ua/
  * Update URI: https://github.com/portallcomua/UA-HP-Nova-Poshta
  * Description: Person-to-person Nova Poshta delivery requests for HivePress listings.
- * Version: 1.6.0
+ * Version: 1.6.1
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: UAServer
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'UA_HPNP_VERSION', '1.6.0' );
+define( 'UA_HPNP_VERSION', '1.6.1' );
 define( 'UA_HPNP_FILE', __FILE__ );
 define( 'UA_HPNP_BASENAME', plugin_basename( __FILE__ ) );
 define( 'UA_HPNP_REPOSITORY', 'portallcomua/UA-HP-Nova-Poshta' );
@@ -285,7 +285,7 @@ final class UA_HP_Nova_Poshta {
 	public function admin_menu() {
 		add_menu_page(
 			'UA HP Nova Poshta',
-			'Nova Poshta',
+			'Nova Poshta v' . UA_HPNP_VERSION,
 			'manage_options',
 			'ua-hp-nova-poshta',
 			array( $this, 'settings_page' ),
@@ -422,28 +422,31 @@ final class UA_HP_Nova_Poshta {
 			),
 		);
 		return 'window.UAHPNP=' . wp_json_encode( $config ) . ';' . <<<'JS'
-document.addEventListener('DOMContentLoaded',function(){
+(function(){function init(){
  const cfg=window.UAHPNP,modal=document.getElementById('ua-hpnp-modal');
  const cta=document.querySelector('.ua-hpnp-floating-order');
  if(cta){cta.classList.add('ua-hpnp-buy');const hs=Array.from(document.querySelectorAll('h1,h2,h3,h4,div,section,span,a,button')).filter(el=>el.children.length<4&&/Відповісти на оголошення|Reply to listing/i.test((el.textContent||'').trim()));let t=hs[0]||null;let placed=false;if(t){let box=t.closest('.hp-listing__action,.hp-listing__actions,.hp-listing__action--message,.hp-block')||t.parentElement;if(box&&box.parentNode){box.parentNode.insertBefore(cta,box.nextSibling);placed=true;}}if(!placed){const selectors=['.hp-listing__actions','.hp-listing__sidebar','.hp-page__sidebar','.hp-listing__details','.hp-listing__content','.hp-listing'];for(const s of selectors){const el=document.querySelector(s);if(el){el.appendChild(cta);placed=true;break;}}}if(!placed){const article=document.querySelector('article.hp-listing,article.hentry,main article,main');if(article){const h=article.querySelector('h1');if(h&&h.parentNode)h.parentNode.insertBefore(cta,h.nextSibling);else article.insertBefore(cta,article.firstChild);placed=true;}}cta.style.display='block';cta.style.visibility='visible';}
  if(!modal)return;
  const form=document.getElementById('ua-hpnp-form'),city=document.getElementById('ua-hpnp-city'),cityRef=document.getElementById('ua-hpnp-city-ref'),settlementRef=document.getElementById('ua-hpnp-settlement-ref'),building=document.getElementById('ua-hpnp-building'),cityName=document.getElementById('ua-hpnp-city-name'),cityList=document.getElementById('ua-hpnp-city-list'),wh=document.getElementById('ua-hpnp-wh'),whValue=document.getElementById('ua-hpnp-wh-value'),whList=document.getElementById('ua-hpnp-wh-list'),street=document.getElementById('ua-hpnp-street'),streetRef=document.getElementById('ua-hpnp-street-ref'),streetList=document.getElementById('ua-hpnp-street-list'),deliveryType=document.getElementById('ua-hpnp-delivery-type'),whWrap=document.getElementById('ua-hpnp-wh-wrap'),addressWrap=document.getElementById('ua-hpnp-address-wrap'),msg=document.getElementById('ua-hpnp-msg'),submit=document.getElementById('ua-hpnp-submit');
  let warehouses=[],timer,streetTimer;
- document.querySelectorAll('[data-ua-hpnp-open]').forEach(b=>b.addEventListener('click',()=>{modal.classList.add('is-open');modal.setAttribute('aria-hidden','false');}));
- modal.querySelectorAll('[data-ua-hpnp-close]').forEach(b=>b.addEventListener('click',()=>{modal.classList.remove('is-open');modal.setAttribute('aria-hidden','true');}));
+ document.addEventListener('click',e=>{const open=e.target.closest('[data-ua-hpnp-open]');if(open){e.preventDefault();if(modal){modal.classList.add('is-open');modal.setAttribute('aria-hidden','false');}}const close=e.target.closest('[data-ua-hpnp-close]');if(close&&modal){modal.classList.remove('is-open');modal.setAttribute('aria-hidden','true');}});
  document.addEventListener('keydown',e=>{if(e.key==='Escape')modal.classList.remove('is-open');});
- function post(action,extra){const send=function(nonce){const fd=new FormData();fd.append('action',action);if(nonce)fd.append('nonce',nonce);Object.keys(extra||{}).forEach(k=>fd.append(k,extra[k]));return fetch(cfg.ajax,{method:'POST',credentials:'same-origin',cache:'no-store',body:fd}).then(r=>r.json());};if(action!=='ua_hpnp_submit')return send('');const fd=new FormData();fd.append('action','ua_hpnp_nonce');return fetch(cfg.ajax,{method:'POST',credentials:'same-origin',cache:'no-store',body:fd}).then(r=>r.json()).then(function(n){if(!n||!n.success||!n.data||!n.data.nonce)throw new Error('nonce');return send(n.data.nonce);});}
+ function post(action,extra){const send=function(nonce){const fd=new FormData();fd.append('action',action);if(nonce)fd.append('nonce',nonce);Object.keys(extra||{}).forEach(k=>fd.append(k,extra[k]));return fetch(cfg.ajax,{method:'POST',credentials:'same-origin',cache:'no-store',body:fd}).then(r=>r.text().then(t=>{let j;try{j=JSON.parse(t)}catch(e){throw new Error('Сервер повернув некоректну відповідь ('+r.status+').')}if(!r.ok)throw new Error(j&&j.data?j.data:'HTTP '+r.status);return j;}));};if(action!=='ua_hpnp_submit')return send('');const fd=new FormData();fd.append('action','ua_hpnp_nonce');return fetch(cfg.ajax,{method:'POST',credentials:'same-origin',cache:'no-store',body:fd}).then(r=>r.text().then(t=>{let j;try{j=JSON.parse(t)}catch(e){throw new Error('Не вдалося оновити захисний токен.')}if(!r.ok||!j.success||!j.data||!j.data.nonce)throw new Error(j&&j.data?j.data:'Не вдалося оновити захисний токен.');return send(j.data.nonce);}));}
  function list(el,items,label,onPick){el.innerHTML='';items.forEach(item=>{const li=document.createElement('li');li.textContent=label(item);li.addEventListener('click',()=>onPick(item));el.appendChild(li);});el.style.display=items.length?'block':'none';}
- function updateType(){const isAddress=deliveryType.value==='address';whWrap.style.display=isAddress?'none':'block';addressWrap.style.display=isAddress?'block':'none';const streetInput=document.getElementById('ua-hpnp-street');if(streetInput){streetInput.disabled=!isAddress;streetInput.required=isAddress;}if(building){building.disabled=!isAddress;building.required=isAddress;}if(isAddress){wh.value='';whValue.value='';wh.disabled=true;}else{if(streetInput)streetInput.value='';streetRef.value='';if(building)building.value='';if(cityRef.value){wh.disabled=false;showWarehouses();}}}
+ function updateType(){const isAddress=deliveryType.value==='address';whWrap.style.display=isAddress?'none':'block';addressWrap.style.display=isAddress?'block':'none';const streetInput=document.getElementById('ua-hpnp-street');if(streetInput){streetInput.disabled=!isAddress;streetInput.required=isAddress;}if(building){building.disabled=!isAddress;building.required=isAddress;}if(isAddress){wh.value='';whValue.value='';wh.disabled=true;}else{if(streetInput)streetInput.value='';streetRef.value='';if(building)building.value='';if(cityRef.value){wh.disabled=false;loadWarehouses(wh.value.trim());}}}
  deliveryType.addEventListener('change',updateType);updateType();
- city.addEventListener('input',()=>{clearTimeout(timer);cityRef.value='';settlementRef.value='';cityName.value='';wh.value='';whValue.value='';street.value='';streetRef.value='';wh.disabled=true;warehouses=[];if(city.value.trim().length<2){cityList.style.display='none';return;}timer=setTimeout(()=>post('ua_hpnp_cities',{query:city.value.trim()}).then(r=>{if(!r.success){cityList.style.display='none';msg.style.display='block';msg.textContent=r.data||cfg.texts.error;return;}list(cityList,r.data,x=>x.Present||x.MainDescription,x=>{city.value=x.Present||x.MainDescription;cityName.value=city.value;cityRef.value=x.DeliveryCity||'';settlementRef.value=x.Ref||'';cityList.style.display='none';wh.disabled=true;if(!cityRef.value){wh.placeholder=cfg.texts.noWarehouses;return;}wh.placeholder=cfg.texts.loading;post('ua_hpnp_warehouses',{city_ref:cityRef.value}).then(w=>{warehouses=w.success&&Array.isArray(w.data)?w.data:[];wh.disabled=!warehouses.length;wh.placeholder=warehouses.length?cfg.texts.warehousePlaceholder:cfg.texts.noWarehouses;});});}),300);});
- function filteredWarehouses(){const q=wh.value.toLowerCase(),type=deliveryType.value;return warehouses.filter(x=>{const category=(x.CategoryOfWarehouse||'').toLowerCase(),description=(x.Description||'').toLowerCase();const postomat=category.includes('postomat')||category.includes('поштомат')||description.includes('поштомат');return (type==='postomat'?postomat:!postomat)&&((x.Description||'').toLowerCase().includes(q));}).slice(0,60);}
- function showWarehouses(){list(whList,filteredWarehouses(),x=>x.Description,x=>{wh.value=x.Description;whValue.value=x.Ref;whList.style.display='none';});}
- wh.addEventListener('focus',showWarehouses);wh.addEventListener('input',()=>{whValue.value='';showWarehouses();});
+ city.addEventListener('input',()=>{clearTimeout(timer);cityRef.value='';settlementRef.value='';cityName.value='';wh.value='';whValue.value='';street.value='';streetRef.value='';wh.disabled=true;warehouses=[];if(city.value.trim().length<2){cityList.style.display='none';return;}timer=setTimeout(()=>post('ua_hpnp_cities',{query:city.value.trim()}).then(r=>{if(!r.success){cityList.style.display='none';msg.style.display='block';msg.textContent=r.data||cfg.texts.error;return;}list(cityList,r.data,x=>x.Present||x.MainDescription,x=>{city.value=x.Present||x.MainDescription;cityName.value=city.value;cityRef.value=x.DeliveryCity||'';settlementRef.value=x.Ref||'';cityList.style.display='none';wh.disabled=true;if(!cityRef.value){wh.placeholder=cfg.texts.noWarehouses;return;}wh.placeholder=cfg.texts.loading;wh.disabled=false;loadWarehouses('');});}),300);});
+ function showWarehouses(){list(whList,warehouses,x=>x.Description,x=>{wh.value=x.Description;whValue.value=x.Ref;whList.style.display='none';});}
+ function loadWarehouses(query){if(!cityRef.value)return;whList.style.display='block';whList.innerHTML='<li>'+cfg.texts.loading+'</li>';post('ua_hpnp_warehouses',{city_ref:cityRef.value,query:query||'',delivery_type:deliveryType.value}).then(w=>{if(!w.success)throw new Error(w.data||cfg.texts.error);warehouses=Array.isArray(w.data)?w.data:[];wh.disabled=false;wh.placeholder=warehouses.length?cfg.texts.warehousePlaceholder:cfg.texts.noWarehouses;showWarehouses();}).catch(e=>{warehouses=[];whList.style.display='none';showMessage(e.message);});}
+ let whTimer;wh.addEventListener('focus',()=>{if(cityRef.value)loadWarehouses(wh.value.trim());});wh.addEventListener('input',()=>{whValue.value='';clearTimeout(whTimer);whTimer=setTimeout(()=>loadWarehouses(wh.value.trim()),250);});
  street.addEventListener('input',()=>{clearTimeout(streetTimer);streetRef.value='';if(street.value.trim().length<2||!settlementRef.value){streetList.style.display='none';return;}streetTimer=setTimeout(()=>post('ua_hpnp_streets',{settlement_ref:settlementRef.value,query:street.value.trim()}).then(r=>{if(!r.success){streetList.style.display='none';return;}list(streetList,r.data,x=>x.Present||x.Description||x.StreetName,x=>{street.value=x.Present||x.Description||x.StreetName;streetRef.value=x.Ref;streetList.style.display='none';});}),300);});
  document.addEventListener('click',e=>{if(!city.contains(e.target)&&!cityList.contains(e.target))cityList.style.display='none';if(!wh.contains(e.target)&&!whList.contains(e.target))whList.style.display='none';if(!street.contains(e.target)&&!streetList.contains(e.target))streetList.style.display='none';});
  if(form)form.addEventListener('submit',e=>{e.preventDefault();const isAddress=deliveryType.value==='address';if(!cityRef.value||(isAddress?!streetRef.value:!whValue.value)){alert(cfg.texts.select);return;}submit.disabled=true;submit.textContent=cfg.texts.processing;msg.style.display='none';const data={};new FormData(form).forEach((v,k)=>data[k]=v);post('ua_hpnp_submit',data).then(r=>{msg.style.display='block';msg.style.background=r.success?'#e3f5e8':'#fde8e8';msg.textContent=r.data||cfg.texts.error;if(r.success){form.reset();warehouses=[];cityRef.value='';settlementRef.value='';cityName.value='';wh.disabled=true;updateType();submit.style.display='none';}else{submit.disabled=false;submit.textContent=cfg.texts.confirm;}}).catch(()=>{msg.style.display='block';msg.textContent=cfg.texts.error;submit.disabled=false;submit.textContent=cfg.texts.confirm;});});
-});
+ function showMessage(message){if(!msg)return;msg.style.display='block';msg.style.background='#fde8e8';msg.textContent=message||cfg.texts.error;}
+ if(form){form.addEventListener('submit',e=>{e.preventDefault();const isAddress=deliveryType.value==='address';if(!cityRef.value||(isAddress?!streetRef.value:!whValue.value)){showMessage(cfg.texts.select);return;}submit.disabled=true;submit.textContent=cfg.texts.processing;msg.style.display='none';const data={};new FormData(form).forEach((v,k)=>data[k]=v);post('ua_hpnp_submit',data).then(r=>{msg.style.display='block';msg.style.background=r.success?'#e3f5e8':'#fde8e8';msg.textContent=r.data||cfg.texts.error;if(r.success){form.reset();warehouses=[];cityRef.value='';settlementRef.value='';cityName.value='';wh.disabled=true;updateType();submit.style.display='none';}else{submit.disabled=false;submit.textContent=cfg.texts.confirm;}}).catch(err=>{showMessage(err.message);submit.disabled=false;submit.textContent=cfg.texts.confirm;});});}
+ }
+ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',init,{once:true});}else{init();}
+})();
 JS;
 	}
 
@@ -452,7 +455,7 @@ JS;
 			return $content;
 		}
 		$listing_id = get_queried_object_id();
-		if ( ! $listing_id || (int) get_post_field( 'post_author', $listing_id ) === get_current_user_id() ) {
+		if ( ! $listing_id || ! $this->can_order_listing( $listing_id ) ) {
 			return $content;
 		}
 		if ( false !== strpos( $content, 'data-ua-hpnp-open' ) ) {
@@ -467,11 +470,10 @@ JS;
 			return $template;
 		}
 		$listing_id = get_queried_object_id();
-		if ( ! $listing_id || (int) get_post_field( 'post_author', $listing_id ) === get_current_user_id() ) {
+		if ( ! $listing_id || ! $this->can_order_listing( $listing_id ) ) {
 			return $template;
 		}
-		$this->listing_button_rendered = true;
-		return hivepress()->template->merge_blocks( $template, array(
+		$merged = hivepress()->template->merge_blocks( $template, array(
 			'listing_actions_primary' => array(
 				'blocks' => array(
 					'ua_hpnp_delivery_button' => array(
@@ -482,6 +484,9 @@ JS;
 				),
 			),
 		) );
+		$merged_json = wp_json_encode( $merged );
+		$this->listing_button_rendered = is_string( $merged_json ) && false !== strpos( $merged_json, 'ua_hpnp_delivery_button' );
+		return $merged;
 	}
 
 	private function can_order_listing( $listing_id ) {
@@ -624,23 +629,43 @@ JS;
 	public function ajax_warehouses() {
 		$this->verify_ajax( false, false );
 		$city_ref = isset( $_POST['city_ref'] ) ? sanitize_text_field( wp_unslash( $_POST['city_ref'] ) ) : '';
+		$query = isset( $_POST['query'] ) ? sanitize_text_field( wp_unslash( $_POST['query'] ) ) : '';
+		$type = isset( $_POST['delivery_type'] ) ? sanitize_key( wp_unslash( $_POST['delivery_type'] ) ) : 'branch';
 		if ( ! preg_match( '/^[a-f0-9-]{20,}$/i', $city_ref ) ) {
 			wp_send_json_error( self::t( 'Invalid city reference.' ), 400 );
 		}
-		$cache_key = 'ua_hpnp_wh_' . md5( $city_ref );
+		if ( ! in_array( $type, array( 'branch', 'postomat' ), true ) ) { $type = 'branch'; }
+		$cache_key = 'ua_hpnp_wh_v2_' . md5( $city_ref . '|' . mb_strtolower( $query, 'UTF-8' ) . '|' . $type );
 		$cached = get_transient( $cache_key );
-		if ( false !== $cached ) {
-			wp_send_json_success( $cached );
-		}
-		$data = $this->np_request( 'Address', 'getWarehouses', array( 'CityRef' => $city_ref, 'Page' => 1, 'Limit' => 500 ) );
-		if ( is_wp_error( $data ) ) {
-			wp_send_json_error( $data->get_error_message(), 502 );
-		}
+		if ( false !== $cached ) { wp_send_json_success( $cached ); }
 		$compact = array();
-		foreach ( $data as $item ) {
-			if ( empty( $item['Ref'] ) ) { continue; }
-			$compact[] = array( 'Ref' => sanitize_text_field( $item['Ref'] ), 'Number' => sanitize_text_field( $item['Number'] ?? '' ), 'Description' => sanitize_text_field( $item['Description'] ?? '' ), 'ShortAddress' => sanitize_text_field( $item['ShortAddress'] ?? '' ), 'CategoryOfWarehouse' => sanitize_text_field( $item['CategoryOfWarehouse'] ?? '' ), 'TypeOfWarehouse' => sanitize_text_field( $item['TypeOfWarehouse'] ?? '' ) );
-		}
+		$page = 1;
+		$limit = 500;
+		$max_pages = '' === $query ? 20 : 5;
+		do {
+			$properties = array( 'CityRef' => $city_ref, 'Page' => $page, 'Limit' => $limit );
+			if ( '' !== $query ) { $properties['FindByString'] = $query; }
+			$data = $this->np_request( 'AddressGeneral', 'getWarehouses', $properties );
+			if ( is_wp_error( $data ) ) {
+				wp_send_json_error( $data->get_error_message(), 502 );
+			}
+			foreach ( $data as $item ) {
+				if ( empty( $item['Ref'] ) ) { continue; }
+				$category = sanitize_text_field( $item['CategoryOfWarehouse'] ?? '' );
+				$description = sanitize_text_field( $item['Description'] ?? '' );
+				$is_postomat = false !== stripos( $category, 'postomat' ) || false !== mb_stripos( $description, 'поштомат', 0, 'UTF-8' );
+				if ( ( 'postomat' === $type ) !== $is_postomat ) { continue; }
+				$compact[] = array(
+					'Ref' => sanitize_text_field( $item['Ref'] ),
+					'Number' => sanitize_text_field( $item['Number'] ?? '' ),
+					'Description' => $description,
+					'ShortAddress' => sanitize_text_field( $item['ShortAddress'] ?? '' ),
+					'CategoryOfWarehouse' => $category,
+					'TypeOfWarehouse' => sanitize_text_field( $item['TypeOfWarehouse'] ?? '' ),
+				);
+			}
+			$page++;
+		} while ( count( $data ) === $limit && $page <= $max_pages );
 		set_transient( $cache_key, $compact, DAY_IN_SECONDS );
 		wp_send_json_success( $compact );
 	}
@@ -678,7 +703,8 @@ JS;
 		}
 		if ( ! $buyer_id ) {
 			if ( email_exists( $email ) ) {
-				wp_send_json_error( self::t( 'This email is already registered. Please log in and place the order again.' ), 409 );
+				$buyer_id = absint( email_exists( $email ) );
+				if ( ! $buyer_id ) { wp_send_json_error( self::t( 'Could not create your account. Please try again or contact the site administrator.' ), 500 ); }
 			}
 			$base_login = sanitize_user( current( explode( '@', $email ) ), true );
 			if ( '' === $base_login ) { $base_login = 'buyer'; }
@@ -943,16 +969,25 @@ JS;
 	}
 
 	private function find_warehouse_name( $city_ref, $warehouse_ref, $delivery_type = 'branch' ) {
-		$data = get_transient( 'ua_hpnp_wh_' . md5( $city_ref ) );
-		if ( false === $data ) { $data = $this->np_request( 'Address', 'getWarehouses', array( 'CityRef' => $city_ref, 'Page' => 1, 'Limit' => 500 ) ); }
-		if ( is_wp_error( $data ) || ! is_array( $data ) ) { return ''; }
+		$type = 'postomat' === $delivery_type ? 'postomat' : 'branch';
+		$data = get_transient( 'ua_hpnp_wh_v2_' . md5( $city_ref . '||' . $type ) );
+		if ( false === $data || ! is_array( $data ) ) {
+			$data = array();
+			$page = 1;
+			do {
+				$batch = $this->np_request( 'AddressGeneral', 'getWarehouses', array( 'CityRef' => $city_ref, 'Page' => $page, 'Limit' => 500 ) );
+				if ( is_wp_error( $batch ) || ! is_array( $batch ) ) { return ''; }
+				$data = array_merge( $data, $batch );
+				$page++;
+			} while ( count( $batch ) === 500 && $page <= 20 );
+			set_transient( 'ua_hpnp_wh_v2_' . md5( $city_ref . '||' . $type ), $data, DAY_IN_SECONDS );
+		}
 		foreach ( $data as $warehouse ) {
 			if ( isset( $warehouse['Ref'] ) && hash_equals( (string) $warehouse['Ref'], (string) $warehouse_ref ) ) {
-				$category = strtolower( (string) ( $warehouse['CategoryOfWarehouse'] ?? '' ) );
-				$is_postomat = false !== strpos( $category, 'postomat' ) || false !== strpos( strtolower( (string) ( $warehouse['Description'] ?? '' ) ), 'поштомат' );
-				if ( ( 'postomat' === $delivery_type ) !== $is_postomat ) {
-					return '';
-				}
+				$category = mb_strtolower( (string) ( $warehouse['CategoryOfWarehouse'] ?? '' ), 'UTF-8' );
+				$description = mb_strtolower( (string) ( $warehouse['Description'] ?? '' ), 'UTF-8' );
+				$is_postomat = false !== strpos( $category, 'postomat' ) || false !== strpos( $description, 'поштомат' );
+				if ( ( 'postomat' === $delivery_type ) !== $is_postomat ) { return ''; }
 				return sanitize_text_field( $warehouse['Description'] ?? '' );
 			}
 		}
