@@ -4,7 +4,7 @@ Tags: hivepress, nova-poshta, delivery, shipping
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.6.0
+Stable tag: 1.6.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -26,6 +26,12 @@ Shortcodes: [ua_hpnp_seller_orders], [ua_hpnp_buyer_orders].
 4. Check /seller-orders/ and /my-orders/ after activation.
 
 == Changelog ==
+
+= 1.6.2 =
+* Replace the false script handle with a standalone frontend asset and robust fetch/error handling.
+* Search and paginate warehouses server-side using FindByString and a versioned cache.
+* Support keyboard selection, automatic warehouse list opening, and guest orders linked to an existing email without auto-login.
+* Correct warehouse name matching for UTF-8.
 
 = 1.6.0 =
 * Add public AJAX endpoints for guest delivery requests and address search.
