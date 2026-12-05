@@ -61,6 +61,8 @@ final class UA_HP_Nova_Poshta {
 		add_action( 'wp_ajax_nopriv_ua_hpnp_warehouses', array( $this, 'ajax_warehouses' ) );
 		add_action( 'wp_ajax_nopriv_ua_hpnp_streets', array( $this, 'ajax_streets' ) );
 		add_action( 'wp_ajax_nopriv_ua_hpnp_submit', array( $this, 'ajax_submit' ) );
+		add_action( 'wp_ajax_ua_hpnp_nonce', array( $this, 'ajax_nonce' ) );
+		add_action( 'wp_ajax_nopriv_ua_hpnp_nonce', array( $this, 'ajax_nonce' ) );
 
 		add_filter( 'plugin_action_links_' . UA_HPNP_BASENAME, array( $this, 'plugin_links' ) );
 	}
@@ -160,6 +162,8 @@ final class UA_HP_Nova_Poshta {
 			'Nova Poshta delivery status updated' => 'Оновлено статус доставки Новою поштою',
 			'Your parcel status:' => 'Статус вашої посилки:',
 			'Tracking number:' => 'Номер ТТН:',
+			'Нове замовлення — очікує відправки' => 'New order — awaiting shipment',
+			'Відправлено (ТТН додано)' => 'Shipped (TTN added)',
 			'Замовлення Новою поштою' => 'Замовлення Новою поштою',
 			'Поки що нових замовлень немає.' => 'Поки що нових замовлень немає.',
 			'Товар' => 'Товар',
@@ -382,7 +386,7 @@ document.addEventListener('DOMContentLoaded',function(){
  document.querySelectorAll('[data-ua-hpnp-open]').forEach(b=>b.addEventListener('click',()=>{modal.classList.add('is-open');modal.setAttribute('aria-hidden','false');}));
  modal.querySelectorAll('[data-ua-hpnp-close]').forEach(b=>b.addEventListener('click',()=>{modal.classList.remove('is-open');modal.setAttribute('aria-hidden','true');}));
  document.addEventListener('keydown',e=>{if(e.key==='Escape')modal.classList.remove('is-open');});
- function post(action,extra){const fd=new FormData();fd.append('action',action);fd.append('nonce',cfg.nonce);Object.keys(extra||{}).forEach(k=>fd.append(k,extra[k]));return fetch(cfg.ajax,{method:'POST',credentials:'same-origin',body:fd}).then(r=>r.json());}
+ function post(action,extra){const send=function(nonce){const fd=new FormData();fd.append('action',action);if(nonce)fd.append('nonce',nonce);Object.keys(extra||{}).forEach(k=>fd.append(k,extra[k]));return fetch(cfg.ajax,{method:'POST',credentials:'same-origin',cache:'no-store',body:fd}).then(r=>r.json());};if(action!=='ua_hpnp_submit')return send('');return send('').then(function(){return fetch(cfg.ajax,{method:'POST',credentials:'same-origin',cache:'no-store',body:(function(){const fd=new FormData();fd.append('action','ua_hpnp_nonce');return fd;})()}).then(r=>r.json()).then(function(n){if(!n||!n.success||!n.data||!n.data.nonce)throw new Error('nonce');return send(n.data.nonce);});});}
  function list(el,items,label,onPick){el.innerHTML='';items.forEach(item=>{const li=document.createElement('li');li.textContent=label(item);li.addEventListener('click',()=>onPick(item));el.appendChild(li);});el.style.display=items.length?'block':'none';}
  function updateType(){const isAddress=deliveryType.value==='address';whWrap.style.display=isAddress?'none':'block';addressWrap.style.display=isAddress?'block':'none';const streetInput=document.getElementById('ua-hpnp-street');if(streetInput){streetInput.disabled=!isAddress;streetInput.required=isAddress;}if(building){building.disabled=!isAddress;building.required=isAddress;}if(isAddress){wh.value='';whValue.value='';wh.disabled=true;}else{if(streetInput)streetInput.value='';streetRef.value='';if(building)building.value='';if(cityRef.value){wh.disabled=false;showWarehouses();}}}
  deliveryType.addEventListener('change',updateType);updateType();
@@ -523,6 +527,11 @@ JS;
 		if ( $require_login && ! is_user_logged_in() ) {
 			wp_send_json_error( self::t( 'Log in or register to order delivery and contact the seller.' ), 401 );
 		}
+	}
+
+	public function ajax_nonce() {
+		nocache_headers();
+		wp_send_json_success( array( 'nonce' => wp_create_nonce( 'ua_hpnp_front' ) ) );
 	}
 
 	public function ajax_cities() {
@@ -812,6 +821,8 @@ JS;
 				$ttn = get_post_meta( $id, '_ua_hpnp_ttn', true );
 				$status = get_post_meta( $id, '_ua_hpnp_tracking_status', true );
 				if ( ! $status ) { $status = get_post_meta( $id, '_ua_hpnp_order_status', true ) ?: 'new'; }
+				if ( 'new' === $status ) { $status = self::t( 'Нове замовлення — очікує відправки' ); }
+				if ( 'shipped' === $status ) { $status = self::t( 'Відправлено (ТТН додано)' ); }
 				$delivery = $city . ( $warehouse ? ', ' . $warehouse : ', ' . get_post_meta( $id, '_ua_hpnp_street_name', true ) . ' ' . get_post_meta( $id, '_ua_hpnp_building', true ) );
 				echo '<tr><td>' . esc_html( '#' . $id . ' ' . get_the_date( 'd.m.Y', $order ) ) . '</td><td><a href="' . esc_url( get_permalink( $listing_id ) ) . '">' . esc_html( get_the_title( $listing_id ) ) . '</a></td><td>' . esc_html( $name ) . '<br><a href="tel:' . esc_attr( $phone ) . '">' . esc_html( $phone ) . '</a><br>' . esc_html( $email ) . '</td><td>' . esc_html( $delivery ) . '</td><td>' . esc_html( $status ) . '</td><td>';
 				echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
