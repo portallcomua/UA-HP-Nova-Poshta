@@ -41,6 +41,7 @@ final class UA_HP_Nova_Poshta {
 		add_action( 'ua_hpnp_sync_tracking', array( $this, 'sync_tracking_statuses' ) );
 		add_action( 'admin_post_ua_hpnp_save_tracking', array( $this, 'save_tracking' ) );
 		add_shortcode( 'ua_hpnp_seller_orders', array( $this, 'render_seller_orders' ) );
+		add_shortcode( 'ua_hpnp_buyer_orders', array( $this, 'render_buyer_orders' ) );
 		add_action( 'add_meta_boxes', array( $this, 'add_order_meta_box' ) );
 		add_action( 'admin_menu', array( $this, 'admin_menu' ) );
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
@@ -397,7 +398,7 @@ JS;
 	}
 
 	public function append_listing_button( $content ) {
-		if ( is_admin() || ! is_singular( 'hp_listing' ) || ! in_the_loop() || ! is_main_query() ) {
+		if ( is_admin() || $this->listing_button_rendered || ! is_singular( 'hp_listing' ) || ! in_the_loop() || ! is_main_query() ) {
 			return $content;
 		}
 		$listing_id = get_queried_object_id();
@@ -419,6 +420,7 @@ JS;
 		if ( ! $listing_id || (int) get_post_field( 'post_author', $listing_id ) === get_current_user_id() ) {
 			return $template;
 		}
+		$this->listing_button_rendered = true;
 		return hivepress()->template->merge_blocks( $template, array(
 			'listing_actions_primary' => array(
 				'blocks' => array(
@@ -724,6 +726,32 @@ JS;
 	}
 
 
+
+	public function render_buyer_orders() {
+		if ( ! is_user_logged_in() ) return '<div class="ua-hpnp-account"><p>' . esc_html( self::t( 'Log in to view your orders.' ) ) . '</p></div>';
+		$user = wp_get_current_user();
+		$orders = get_posts( array(
+			'post_type' => 'ua_hpnp_order', 'post_status' => 'publish', 'posts_per_page' => 100, 'orderby' => 'date', 'order' => 'DESC',
+			'meta_query' => array( 'relation' => 'OR',
+				array( 'key' => '_ua_hpnp_buyer_id', 'value' => get_current_user_id(), 'compare' => '=' ),
+				array( 'key' => '_ua_hpnp_customer_email', 'value' => $user->user_email, 'compare' => '=' ),
+			),
+		) );
+		$out = '<style>.ua-hpnp-account{max-width:1100px;margin:20px auto}.ua-hpnp-account table{width:100%;border-collapse:collapse}.ua-hpnp-account th,.ua-hpnp-account td{padding:10px;border-bottom:1px solid #ddd;text-align:left}.ua-hpnp-account .ua-hpnp-scroll{overflow-x:auto}</style><section class="ua-hpnp-account"><h2>' . esc_html( self::t( 'Мої замовлення' ) ) . '</h2>';
+		if ( ! $orders ) return $out . '<p>' . esc_html( self::t( 'Поки що нових замовлень немає.' ) ) . '</p></section>';
+		$out .= '<div class="ua-hpnp-scroll"><table><thead><tr><th>#</th><th>' . esc_html( self::t( 'Товар' ) ) . '</th><th>' . esc_html( self::t( 'Продавець' ) ) . '</th><th>' . esc_html( self::t( 'Доставка' ) ) . '</th><th>ТТН / статус</th></tr></thead><tbody>';
+		foreach ( $orders as $order ) {
+			$id = (int) $order->ID; $listing_id = absint( get_post_meta( $id, '_ua_hpnp_listing_id', true ) );
+			$seller = get_userdata( absint( get_post_meta( $id, '_ua_hpnp_seller_id', true ) ) );
+			$city = get_post_meta( $id, '_ua_hpnp_city_name', true ); $warehouse = get_post_meta( $id, '_ua_hpnp_warehouse_name', true );
+			$ttn = get_post_meta( $id, '_ua_hpnp_ttn', true ); $status = get_post_meta( $id, '_ua_hpnp_tracking_status', true );
+			$delivery = $city . ( $warehouse ? ', ' . $warehouse : ', ' . get_post_meta( $id, '_ua_hpnp_street_name', true ) . ' ' . get_post_meta( $id, '_ua_hpnp_building', true ) );
+			$tracking = $ttn ? esc_html( $ttn ) . '<br><span>' . esc_html( $status ?: 'Очікує оновлення статусу' ) . '</span><br><a target="_blank" rel="noopener" href="https://novaposhta.ua/tracking/?cargo_number=' . rawurlencode( $ttn ) . '">' . esc_html( self::t( 'Відстежити' ) ) . '</a>' : esc_html( 'Очікує відправки' );
+			$out .= '<tr><td>#' . $id . '<br>' . esc_html( get_the_date( 'd.m.Y', $order ) ) . '</td><td><a href="' . esc_url( get_permalink( $listing_id ) ) . '">' . esc_html( get_the_title( $listing_id ) ) . '</a></td><td>' . esc_html( $seller ? $seller->display_name : '' ) . '</td><td>' . esc_html( $delivery ) . '</td><td>' . $tracking . '</td></tr>';
+		}
+		return $out . '</tbody></table></div></section>';
+	}
+
 	public function schedule_tracking_sync() {
 		if ( ! wp_next_scheduled( 'ua_hpnp_sync_tracking' ) ) {
 			wp_schedule_event( time() + 900, 'hourly', 'ua_hpnp_sync_tracking' );
@@ -1025,6 +1053,26 @@ final class UA_HPNP_GitHub_Updater {
 }
 
 UA_HP_Nova_Poshta::instance();
+
+function ua_hpnp_create_account_pages() {
+	$pages = array(
+		'seller-orders' => array( '[ua_hpnp_seller_orders]', 'Кабінет продавця', 'Seller orders' ),
+		'my-orders' => array( '[ua_hpnp_buyer_orders]', 'Мої замовлення', 'My orders' ),
+	);
+	foreach ( $pages as $slug => $data ) {
+		$page = get_page_by_path( $slug, OBJECT, 'page' );
+		if ( ! $page ) {
+			$locale = function_exists( 'determine_locale' ) ? determine_locale() : get_locale();
+			$title = 0 === strpos( strtolower( $locale ), 'uk' ) ? $data[1] : $data[2];
+			wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_name' => $slug, 'post_title' => $title, 'post_content' => $data[0] ) );
+		} elseif ( false === strpos( $page->post_content, $data[0] ) ) {
+			wp_update_post( array( 'ID' => $page->ID, 'post_content' => trim( $page->post_content . "\n\n" . $data[0] ) ) );
+		}
+	}
+}
+register_activation_hook( __FILE__, 'ua_hpnp_create_account_pages' );
+
+
 UA_HPNP_GitHub_Updater::init();
 
 
