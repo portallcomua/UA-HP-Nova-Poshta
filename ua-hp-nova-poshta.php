@@ -43,6 +43,9 @@ final class UA_HP_Nova_Poshta {
 		add_shortcode( 'ua_hpnp_seller_orders', array( $this, 'render_seller_orders' ) );
 		add_shortcode( 'ua_hpnp_buyer_orders', array( $this, 'render_buyer_orders' ) );
 		add_action( 'add_meta_boxes', array( $this, 'add_order_meta_box' ) );
+		add_filter( 'manage_ua_hpnp_order_posts_columns', array( $this, 'order_admin_columns' ) );
+		add_action( 'manage_ua_hpnp_order_posts_custom_column', array( $this, 'render_order_admin_column' ), 10, 2 );
+		add_action( 'pre_get_posts', array( $this, 'search_orders_admin' ) );
 		add_action( 'admin_menu', array( $this, 'admin_menu' ) );
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_paybox_assets' ) );
@@ -195,6 +198,49 @@ final class UA_HP_Nova_Poshta {
 			'show_in_rest' => false,
 			'capability_type' => 'post',
 			'supports' => array( 'title' ),
+		) );
+	}
+
+
+	public function order_admin_columns( $columns ) {
+		return array(
+			'cb' => $columns['cb'] ?? '',
+			'title' => self::t( 'Order' ),
+			'ua_hpnp_listing' => self::t( 'Товар' ),
+			'ua_hpnp_seller' => self::t( 'Продавець' ),
+			'ua_hpnp_buyer' => self::t( 'Покупець / телефон' ),
+			'ua_hpnp_destination' => self::t( 'Місто / відділення' ),
+			'ua_hpnp_ttn' => 'ТТН',
+			'ua_hpnp_status' => self::t( 'Статус НП' ),
+			'date' => $columns['date'] ?? self::t( 'Date' ),
+		);
+	}
+
+	public function render_order_admin_column( $column, $post_id ) {
+		$listing_id = absint( get_post_meta( $post_id, '_ua_hpnp_listing_id', true ) );
+		if ( 'ua_hpnp_listing' === $column && $listing_id ) {
+			echo '<a href="' . esc_url( get_edit_post_link( $listing_id ) ) . '">' . esc_html( get_the_title( $listing_id ) ) . '</a>';
+		} elseif ( 'ua_hpnp_seller' === $column ) {
+			$user = get_userdata( absint( get_post_meta( $post_id, '_ua_hpnp_seller_id', true ) ) );
+			echo esc_html( $user ? $user->display_name : '—' );
+		} elseif ( 'ua_hpnp_buyer' === $column ) {
+			echo esc_html( get_post_meta( $post_id, '_ua_hpnp_customer_name', true ) . ' / ' . get_post_meta( $post_id, '_ua_hpnp_customer_phone', true ) );
+		} elseif ( 'ua_hpnp_destination' === $column ) {
+			echo esc_html( get_post_meta( $post_id, '_ua_hpnp_city_name', true ) . ', ' . get_post_meta( $post_id, '_ua_hpnp_warehouse_name', true ) );
+		} elseif ( 'ua_hpnp_ttn' === $column ) {
+			echo esc_html( get_post_meta( $post_id, '_ua_hpnp_ttn', true ) ?: '—' );
+		} elseif ( 'ua_hpnp_status' === $column ) {
+			echo esc_html( get_post_meta( $post_id, '_ua_hpnp_tracking_status', true ) ?: get_post_meta( $post_id, '_ua_hpnp_order_status', true ) );
+		}
+	}
+
+	public function search_orders_admin( $query ) {
+		if ( ! is_admin() || ! $query->is_main_query() || 'ua_hpnp_order' !== $query->get( 'post_type' ) || empty( $_GET['s'] ) ) return;
+		$term = sanitize_text_field( wp_unslash( $_GET['s'] ) );
+		$query->set( 'meta_query', array(
+			'relation' => 'OR',
+			array( 'key' => '_ua_hpnp_ttn', 'value' => $term, 'compare' => 'LIKE' ),
+			array( 'key' => '_ua_hpnp_customer_phone', 'value' => $term, 'compare' => 'LIKE' ),
 		) );
 	}
 
@@ -807,6 +853,7 @@ JS;
 			'meta_value' => $seller_id,
 		) );
 		ob_start();
+		echo '<style>.ua-hpnp-orders{background:#fff;border:1px solid #dcdcde;border-radius:8px;padding:16px;margin:16px 0}.ua-hpnp-orders table{width:100%;border-collapse:collapse}.ua-hpnp-orders th,.ua-hpnp-orders td{padding:9px;border-bottom:1px solid #ddd;text-align:left}.ua-hpnp-orders .hps-btn{display:inline-block;padding:8px 12px;background:#2271b1;color:#fff;text-decoration:none;border:0;border-radius:4px}.ua-hpnp-orders input{max-width:170px;width:100%;padding:7px}</style>';
 		echo '<section class="hps-card ua-hpnp-orders"><h3>' . esc_html( self::t( 'Замовлення Новою поштою' ) ) . '</h3>';
 		if ( empty( $orders ) ) {
 			echo '<p>' . esc_html( self::t( 'Поки що нових замовлень немає.' ) ) . '</p>';
@@ -1083,8 +1130,12 @@ function ua_hpnp_create_account_pages() {
 			wp_update_post( array( 'ID' => $page->ID, 'post_content' => trim( $page->post_content . "\n\n" . $data[0] ) ) );
 		}
 	}
+	update_option( 'ua_hpnp_pages_version', UA_HPNP_VERSION, false );
 }
 register_activation_hook( __FILE__, 'ua_hpnp_create_account_pages' );
+add_action( 'init', function() {
+	if ( get_option( 'ua_hpnp_pages_version' ) !== UA_HPNP_VERSION ) { ua_hpnp_create_account_pages(); }
+}, 35 );
 
 
 UA_HPNP_GitHub_Updater::init();
