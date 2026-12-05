@@ -33,6 +33,9 @@ jobs:
       - name: Validate PHP syntax
         run: php -l ua-hp-nova-poshta.php
 
+      - name: Validate frontend JavaScript
+        run: node --check assets/js/frontend.js
+
       - name: Read plugin version
         id: meta
         shell: bash
