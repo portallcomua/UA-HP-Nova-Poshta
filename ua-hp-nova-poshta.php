@@ -4,7 +4,7 @@
  * Plugin URI: https://uaserver.pp.ua/
  * Update URI: https://github.com/portallcomua/UA-HP-Nova-Poshta
  * Description: Person-to-person Nova Poshta delivery requests for HivePress listings.
- * Version: 1.5.2
+ * Version: 1.6.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: UAServer
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'UA_HPNP_VERSION', '1.5.2' );
+define( 'UA_HPNP_VERSION', '1.6.0' );
 define( 'UA_HPNP_FILE', __FILE__ );
 define( 'UA_HPNP_BASENAME', plugin_basename( __FILE__ ) );
 define( 'UA_HPNP_REPOSITORY', 'portallcomua/UA-HP-Nova-Poshta' );
@@ -56,6 +56,10 @@ final class UA_HP_Nova_Poshta {
 		add_action( 'wp_ajax_ua_hpnp_warehouses', array( $this, 'ajax_warehouses' ) );
 		add_action( 'wp_ajax_ua_hpnp_streets', array( $this, 'ajax_streets' ) );
 		add_action( 'wp_ajax_ua_hpnp_submit', array( $this, 'ajax_submit' ) );
+		add_action( 'wp_ajax_nopriv_ua_hpnp_cities', array( $this, 'ajax_cities' ) );
+		add_action( 'wp_ajax_nopriv_ua_hpnp_warehouses', array( $this, 'ajax_warehouses' ) );
+		add_action( 'wp_ajax_nopriv_ua_hpnp_streets', array( $this, 'ajax_streets' ) );
+		add_action( 'wp_ajax_nopriv_ua_hpnp_submit', array( $this, 'ajax_submit' ) );
 
 		add_filter( 'plugin_action_links_' . UA_HPNP_BASENAME, array( $this, 'plugin_links' ) );
 	}
@@ -253,7 +257,7 @@ final class UA_HP_Nova_Poshta {
 		}
 		?>
 		<div class="wrap">
-			<h1>UA HP Nova Poshta</h1>
+			<h1>UA HP Nova Poshta <span style="font-size:13px;color:#646970;font-weight:400">v<?php echo esc_html( UA_HPNP_VERSION ); ?></span></h1>
 			<h2><?php echo esc_html( self::t( 'Nova Poshta API key' ) ); ?></h2>
 			<form method="post" action="options.php">
 				<?php settings_fields( 'ua_hpnp_settings' ); ?>
@@ -372,22 +376,22 @@ document.addEventListener('DOMContentLoaded',function(){
  const cta=document.querySelector('.ua-hpnp-floating-order');
  if(cta){cta.classList.add('ua-hpnp-buy');const hs=Array.from(document.querySelectorAll('h1,h2,h3,h4,div,section,span,a,button')).filter(el=>el.children.length<4&&/Відповісти на оголошення|Reply to listing/i.test((el.textContent||'').trim()));let t=hs[0]||null;let placed=false;if(t){let box=t.closest('.hp-listing__action,.hp-listing__actions,.hp-listing__action--message,.hp-block')||t.parentElement;if(box&&box.parentNode){box.parentNode.insertBefore(cta,box.nextSibling);placed=true;}}if(!placed){const selectors=['.hp-listing__actions','.hp-listing__sidebar','.hp-page__sidebar','.hp-listing__details','.hp-listing__content','.hp-listing'];for(const s of selectors){const el=document.querySelector(s);if(el){el.appendChild(cta);placed=true;break;}}}if(!placed){const article=document.querySelector('article.hp-listing,article.hentry,main article,main');if(article){const h=article.querySelector('h1');if(h&&h.parentNode)h.parentNode.insertBefore(cta,h.nextSibling);else article.insertBefore(cta,article.firstChild);placed=true;}}cta.style.display='block';cta.style.visibility='visible';}
  if(!modal)return;
- const form=document.getElementById('ua-hpnp-form'),city=document.getElementById('ua-hpnp-city'),cityRef=document.getElementById('ua-hpnp-city-ref'),cityName=document.getElementById('ua-hpnp-city-name'),cityList=document.getElementById('ua-hpnp-city-list'),wh=document.getElementById('ua-hpnp-wh'),whValue=document.getElementById('ua-hpnp-wh-value'),whList=document.getElementById('ua-hpnp-wh-list'),street=document.getElementById('ua-hpnp-street'),streetRef=document.getElementById('ua-hpnp-street-ref'),streetList=document.getElementById('ua-hpnp-street-list'),deliveryType=document.getElementById('ua-hpnp-delivery-type'),whWrap=document.getElementById('ua-hpnp-wh-wrap'),addressWrap=document.getElementById('ua-hpnp-address-wrap'),msg=document.getElementById('ua-hpnp-msg'),submit=document.getElementById('ua-hpnp-submit');
+ const form=document.getElementById('ua-hpnp-form'),city=document.getElementById('ua-hpnp-city'),cityRef=document.getElementById('ua-hpnp-city-ref'),settlementRef=document.getElementById('ua-hpnp-settlement-ref'),building=document.getElementById('ua-hpnp-building'),cityName=document.getElementById('ua-hpnp-city-name'),cityList=document.getElementById('ua-hpnp-city-list'),wh=document.getElementById('ua-hpnp-wh'),whValue=document.getElementById('ua-hpnp-wh-value'),whList=document.getElementById('ua-hpnp-wh-list'),street=document.getElementById('ua-hpnp-street'),streetRef=document.getElementById('ua-hpnp-street-ref'),streetList=document.getElementById('ua-hpnp-street-list'),deliveryType=document.getElementById('ua-hpnp-delivery-type'),whWrap=document.getElementById('ua-hpnp-wh-wrap'),addressWrap=document.getElementById('ua-hpnp-address-wrap'),msg=document.getElementById('ua-hpnp-msg'),submit=document.getElementById('ua-hpnp-submit');
  let warehouses=[],timer,streetTimer;
  document.querySelectorAll('[data-ua-hpnp-open]').forEach(b=>b.addEventListener('click',()=>{modal.classList.add('is-open');modal.setAttribute('aria-hidden','false');}));
  modal.querySelectorAll('[data-ua-hpnp-close]').forEach(b=>b.addEventListener('click',()=>{modal.classList.remove('is-open');modal.setAttribute('aria-hidden','true');}));
  document.addEventListener('keydown',e=>{if(e.key==='Escape')modal.classList.remove('is-open');});
  function post(action,extra){const fd=new FormData();fd.append('action',action);fd.append('nonce',cfg.nonce);Object.keys(extra||{}).forEach(k=>fd.append(k,extra[k]));return fetch(cfg.ajax,{method:'POST',credentials:'same-origin',body:fd}).then(r=>r.json());}
  function list(el,items,label,onPick){el.innerHTML='';items.forEach(item=>{const li=document.createElement('li');li.textContent=label(item);li.addEventListener('click',()=>onPick(item));el.appendChild(li);});el.style.display=items.length?'block':'none';}
- function updateType(){const isAddress=deliveryType.value==='address';whWrap.style.display=isAddress?'none':'block';addressWrap.style.display=isAddress?'block':'none';}
+ function updateType(){const isAddress=deliveryType.value==='address';whWrap.style.display=isAddress?'none':'block';addressWrap.style.display=isAddress?'block':'none';const streetInput=document.getElementById('ua-hpnp-street');if(streetInput){streetInput.disabled=!isAddress;streetInput.required=isAddress;}if(building){building.disabled=!isAddress;building.required=isAddress;}if(isAddress){wh.value='';whValue.value='';wh.disabled=true;}else{if(streetInput)streetInput.value='';streetRef.value='';if(building)building.value='';if(cityRef.value){wh.disabled=false;showWarehouses();}}}
  deliveryType.addEventListener('change',updateType);updateType();
- city.addEventListener('input',()=>{clearTimeout(timer);cityRef.value='';cityName.value='';wh.value='';whValue.value='';street.value='';streetRef.value='';wh.disabled=true;warehouses=[];if(city.value.trim().length<2){cityList.style.display='none';return;}timer=setTimeout(()=>post('ua_hpnp_cities',{query:city.value.trim()}).then(r=>{if(!r.success){cityList.style.display='none';msg.style.display='block';msg.textContent=r.data||cfg.texts.error;return;}list(cityList,r.data,x=>x.Present||x.MainDescription,x=>{city.value=x.Present||x.MainDescription;cityName.value=city.value;cityRef.value=x.DeliveryCity||x.Ref||'';cityList.style.display='none';wh.disabled=true;wh.placeholder=cfg.texts.loading;post('ua_hpnp_warehouses',{city_ref:cityRef.value}).then(w=>{warehouses=w.success&&Array.isArray(w.data)?w.data:[];wh.disabled=!warehouses.length;wh.placeholder=warehouses.length?cfg.texts.warehousePlaceholder:cfg.texts.noWarehouses;});});}),300);});
+ city.addEventListener('input',()=>{clearTimeout(timer);cityRef.value='';settlementRef.value='';cityName.value='';wh.value='';whValue.value='';street.value='';streetRef.value='';wh.disabled=true;warehouses=[];if(city.value.trim().length<2){cityList.style.display='none';return;}timer=setTimeout(()=>post('ua_hpnp_cities',{query:city.value.trim()}).then(r=>{if(!r.success){cityList.style.display='none';msg.style.display='block';msg.textContent=r.data||cfg.texts.error;return;}list(cityList,r.data,x=>x.Present||x.MainDescription,x=>{city.value=x.Present||x.MainDescription;cityName.value=city.value;cityRef.value=x.DeliveryCity||'';settlementRef.value=x.Ref||'';cityList.style.display='none';wh.disabled=true;wh.placeholder=cfg.texts.loading;post('ua_hpnp_warehouses',{city_ref:cityRef.value}).then(w=>{warehouses=w.success&&Array.isArray(w.data)?w.data:[];wh.disabled=!warehouses.length;wh.placeholder=warehouses.length?cfg.texts.warehousePlaceholder:cfg.texts.noWarehouses;});});}),300);});
  function filteredWarehouses(){const q=wh.value.toLowerCase(),type=deliveryType.value;return warehouses.filter(x=>{const category=(x.CategoryOfWarehouse||'').toLowerCase(),description=(x.Description||'').toLowerCase();const postomat=category.includes('postomat')||category.includes('поштомат')||description.includes('поштомат');return (type==='postomat'?postomat:!postomat)&&((x.Description||'').toLowerCase().includes(q));}).slice(0,60);}
  function showWarehouses(){list(whList,filteredWarehouses(),x=>x.Description,x=>{wh.value=x.Description;whValue.value=x.Ref;whList.style.display='none';});}
  wh.addEventListener('focus',showWarehouses);wh.addEventListener('input',()=>{whValue.value='';showWarehouses();});
- street.addEventListener('input',()=>{clearTimeout(streetTimer);streetRef.value='';if(street.value.trim().length<2||!cityRef.value){streetList.style.display='none';return;}streetTimer=setTimeout(()=>post('ua_hpnp_streets',{city_ref:cityRef.value,query:street.value.trim()}).then(r=>{if(!r.success){streetList.style.display='none';return;}list(streetList,r.data,x=>x.Present||x.Description||x.StreetName,x=>{street.value=x.Present||x.Description||x.StreetName;streetRef.value=x.Ref;streetList.style.display='none';});}),300);});
+ street.addEventListener('input',()=>{clearTimeout(streetTimer);streetRef.value='';if(street.value.trim().length<2||!settlementRef.value){streetList.style.display='none';return;}streetTimer=setTimeout(()=>post('ua_hpnp_streets',{settlement_ref:settlementRef.value,query:street.value.trim()}).then(r=>{if(!r.success){streetList.style.display='none';return;}list(streetList,r.data,x=>x.Present||x.Description||x.StreetName,x=>{street.value=x.Present||x.Description||x.StreetName;streetRef.value=x.Ref;streetList.style.display='none';});}),300);});
  document.addEventListener('click',e=>{if(!city.contains(e.target)&&!cityList.contains(e.target))cityList.style.display='none';if(!wh.contains(e.target)&&!whList.contains(e.target))whList.style.display='none';if(!street.contains(e.target)&&!streetList.contains(e.target))streetList.style.display='none';});
- if(form)form.addEventListener('submit',e=>{e.preventDefault();const isAddress=deliveryType.value==='address';if(!cityRef.value||(isAddress?!streetRef.value:!whValue.value)){alert(cfg.texts.select);return;}submit.disabled=true;submit.textContent=cfg.texts.processing;msg.style.display='none';const data={};new FormData(form).forEach((v,k)=>data[k]=v);post('ua_hpnp_submit',data).then(r=>{msg.style.display='block';msg.style.background=r.success?'#e3f5e8':'#fde8e8';msg.textContent=r.data||cfg.texts.error;if(r.success){form.reset();warehouses=[];cityRef.value='';cityName.value='';wh.disabled=true;submit.style.display='none';}else{submit.disabled=false;submit.textContent=cfg.texts.confirm;}}).catch(()=>{msg.style.display='block';msg.textContent=cfg.texts.error;submit.disabled=false;submit.textContent=cfg.texts.confirm;});});
+ if(form)form.addEventListener('submit',e=>{e.preventDefault();const isAddress=deliveryType.value==='address';if(!cityRef.value||(isAddress?!streetRef.value:!whValue.value)){alert(cfg.texts.select);return;}submit.disabled=true;submit.textContent=cfg.texts.processing;msg.style.display='none';const data={};new FormData(form).forEach((v,k)=>data[k]=v);post('ua_hpnp_submit',data).then(r=>{msg.style.display='block';msg.style.background=r.success?'#e3f5e8':'#fde8e8';msg.textContent=r.data||cfg.texts.error;if(r.success){form.reset();warehouses=[];cityRef.value='';settlementRef.value='';cityName.value='';wh.disabled=true;updateType();submit.style.display='none';}else{submit.disabled=false;submit.textContent=cfg.texts.confirm;}}).catch(()=>{msg.style.display='block';msg.textContent=cfg.texts.error;submit.disabled=false;submit.textContent=cfg.texts.confirm;});});
 });
 JS;
 	}
@@ -467,10 +471,10 @@ JS;
 						<div class="ua-hpnp-field"><label><?php echo esc_html( self::t( 'Full name' ) ); ?> *<input name="customer_name" required maxlength="190" value="<?php echo is_user_logged_in() ? esc_attr( trim( wp_get_current_user()->last_name . ' ' . wp_get_current_user()->first_name ) ) : ''; ?>"></label></div>
 						<div class="ua-hpnp-field"><label>Email *<input name="customer_email" type="email" required maxlength="190" value="<?php echo is_user_logged_in() ? esc_attr( wp_get_current_user()->user_email ) : ''; ?>" <?php echo is_user_logged_in() ? 'readonly' : ''; ?>></label></div>
 						<div class="ua-hpnp-field"><label><?php echo esc_html( self::t( 'Phone number' ) ); ?> *<input name="customer_phone" type="tel" required placeholder="+380671234567"></label></div>
-						<div class="ua-hpnp-field"><label><?php echo esc_html( self::t( 'City / settlement' ) ); ?> *<input id="ua-hpnp-city" autocomplete="off" required placeholder="<?php echo esc_attr( self::t( 'Start typing a city name...' ) ); ?>"></label><input type="hidden" name="city_ref" id="ua-hpnp-city-ref"><input type="hidden" name="city_name" id="ua-hpnp-city-name"><ul id="ua-hpnp-city-list" class="ua-hpnp-results"></ul></div>
+						<div class="ua-hpnp-field"><label><?php echo esc_html( self::t( 'City / settlement' ) ); ?> *<input id="ua-hpnp-city" autocomplete="off" required placeholder="<?php echo esc_attr( self::t( 'Start typing a city name...' ) ); ?>"></label><input type="hidden" name="city_ref" id="ua-hpnp-city-ref"><input type="hidden" name="settlement_ref" id="ua-hpnp-settlement-ref"><input type="hidden" name="city_name" id="ua-hpnp-city-name"><ul id="ua-hpnp-city-list" class="ua-hpnp-results"></ul></div>
 						<div class="ua-hpnp-field"><label><?php echo esc_html( self::t( 'Delivery type' ) ); ?> *<select name="delivery_type" id="ua-hpnp-delivery-type"><option value="branch"><?php echo esc_html( self::t( 'Branch' ) ); ?></option><?php if ( $this->site_is_pro() ) : ?><option value="postomat"><?php echo esc_html( self::t( 'Parcel locker' ) ); ?></option><option value="address"><?php echo esc_html( self::t( 'Courier address' ) ); ?></option><?php endif; ?></select></label></div>
 						<div class="ua-hpnp-field" id="ua-hpnp-wh-wrap"><label><?php echo esc_html( self::t( 'Warehouse or parcel locker' ) ); ?> *<input id="ua-hpnp-wh" autocomplete="off" disabled placeholder="<?php echo esc_attr( self::t( 'Choose a city first' ) ); ?>"></label><input type="hidden" name="warehouse_ref" id="ua-hpnp-wh-value"><ul id="ua-hpnp-wh-list" class="ua-hpnp-results"></ul></div>
-						<div id="ua-hpnp-address-wrap" style="display:none"><div class="ua-hpnp-field"><label><?php echo esc_html( self::t( 'Street' ) ); ?> *<input id="ua-hpnp-street" name="street_name" autocomplete="off" placeholder="<?php echo esc_attr( self::t( 'Start typing a street name...' ) ); ?>"></label><input type="hidden" name="street_ref" id="ua-hpnp-street-ref"><ul id="ua-hpnp-street-list" class="ua-hpnp-results"></ul></div><div class="ua-hpnp-field"><label><?php echo esc_html( self::t( 'Building number' ) ); ?> *<input name="building" required maxlength="30"></label></div><div class="ua-hpnp-field"><label><?php echo esc_html( self::t( 'Apartment (optional)' ) ); ?><input name="apartment" maxlength="30"></label></div></div>
+						<div id="ua-hpnp-address-wrap" style="display:none"><div class="ua-hpnp-field"><label><?php echo esc_html( self::t( 'Street' ) ); ?> *<input id="ua-hpnp-street" name="street_name" autocomplete="off" placeholder="<?php echo esc_attr( self::t( 'Start typing a street name...' ) ); ?>"></label><input type="hidden" name="street_ref" id="ua-hpnp-street-ref"><ul id="ua-hpnp-street-list" class="ua-hpnp-results"></ul></div><div class="ua-hpnp-field"><label><?php echo esc_html( self::t( 'Building number' ) ); ?> *<input id="ua-hpnp-building" name="building" maxlength="30" disabled></label></div><div class="ua-hpnp-field"><label><?php echo esc_html( self::t( 'Apartment (optional)' ) ); ?><input name="apartment" maxlength="30"></label></div></div>
 						<div class="ua-hpnp-field"><label><?php echo esc_html( self::t( 'Comment to seller (optional)' ) ); ?><textarea name="customer_note" rows="3" maxlength="2000" placeholder="<?php echo esc_attr( self::t( 'For example: color, size or a convenient time to call' ) ); ?>"></textarea></label></div>
 						<p><small><?php echo esc_html( self::t( 'The buyer and seller agree directly on item payment, delivery charges and cash-on-delivery terms.' ) ); ?></small></p>
 						<div id="ua-hpnp-msg" class="ua-hpnp-message" role="status"></div>
@@ -510,8 +514,8 @@ JS;
 		return isset( $data['data'] ) && is_array( $data['data'] ) ? $data['data'] : array();
 	}
 
-	private function verify_ajax( $require_login = false ) {
-		if ( ! check_ajax_referer( 'ua_hpnp_front', 'nonce', false ) ) {
+	private function verify_ajax( $require_login = false, $require_nonce = true ) {
+		if ( $require_nonce && ! check_ajax_referer( 'ua_hpnp_front', 'nonce', false ) ) {
 			wp_send_json_error( self::t( 'Security check failed. Refresh the page.' ), 403 );
 		}
 		if ( $require_login && ! is_user_logged_in() ) {
@@ -520,7 +524,7 @@ JS;
 	}
 
 	public function ajax_cities() {
-		$this->verify_ajax();
+		$this->verify_ajax( false, false );
 		$query = isset( $_POST['query'] ) ? sanitize_text_field( wp_unslash( $_POST['query'] ) ) : '';
 		if ( function_exists( 'mb_strlen' ) ? mb_strlen( $query ) < 2 : strlen( $query ) < 2 ) {
 			wp_send_json_success( array() );
@@ -539,8 +543,8 @@ JS;
 	}
 
 	public function ajax_streets() {
-		$this->verify_ajax();
-		$city_ref = isset( $_POST['city_ref'] ) ? sanitize_text_field( wp_unslash( $_POST['city_ref'] ) ) : '';
+		$this->verify_ajax( false, false );
+		$city_ref = isset( $_POST['settlement_ref'] ) ? sanitize_text_field( wp_unslash( $_POST['settlement_ref'] ) ) : ( isset( $_POST['city_ref'] ) ? sanitize_text_field( wp_unslash( $_POST['city_ref'] ) ) : '' );
 		$query = isset( $_POST['query'] ) ? sanitize_text_field( wp_unslash( $_POST['query'] ) ) : '';
 		if ( ! preg_match( '/^[a-f0-9-]{20,}$/i', $city_ref ) || ( function_exists( 'mb_strlen' ) ? mb_strlen( $query ) < 2 : strlen( $query ) < 2 ) ) {
 			wp_send_json_success( array() );
@@ -561,7 +565,7 @@ JS;
 	}
 
 	public function ajax_warehouses() {
-		$this->verify_ajax();
+		$this->verify_ajax( false, false );
 		$city_ref = isset( $_POST['city_ref'] ) ? sanitize_text_field( wp_unslash( $_POST['city_ref'] ) ) : '';
 		if ( ! preg_match( '/^[a-f0-9-]{20,}$/i', $city_ref ) ) {
 			wp_send_json_error( self::t( 'Invalid city reference.' ), 400 );
@@ -571,12 +575,17 @@ JS;
 		if ( false !== $cached ) {
 			wp_send_json_success( $cached );
 		}
-		$data = $this->np_request( 'Address', 'getWarehouses', array( 'CityRef' => $city_ref ) );
+		$data = $this->np_request( 'Address', 'getWarehouses', array( 'CityRef' => $city_ref, 'Page' => 1, 'Limit' => 500 ) );
 		if ( is_wp_error( $data ) ) {
 			wp_send_json_error( $data->get_error_message(), 502 );
 		}
-		set_transient( $cache_key, $data, DAY_IN_SECONDS );
-		wp_send_json_success( $data );
+		$compact = array();
+		foreach ( $data as $item ) {
+			if ( empty( $item['Ref'] ) ) { continue; }
+			$compact[] = array( 'Ref' => sanitize_text_field( $item['Ref'] ), 'Number' => sanitize_text_field( $item['Number'] ?? '' ), 'Description' => sanitize_text_field( $item['Description'] ?? '' ), 'ShortAddress' => sanitize_text_field( $item['ShortAddress'] ?? '' ), 'CategoryOfWarehouse' => sanitize_text_field( $item['CategoryOfWarehouse'] ?? '' ), 'TypeOfWarehouse' => sanitize_text_field( $item['TypeOfWarehouse'] ?? '' ) );
+		}
+		set_transient( $cache_key, $compact, DAY_IN_SECONDS );
+		wp_send_json_success( $compact );
 	}
 
 	public function ajax_submit() {
@@ -586,6 +595,7 @@ JS;
 		$email = isset( $_POST['customer_email'] ) ? sanitize_email( wp_unslash( $_POST['customer_email'] ) ) : ( is_user_logged_in() ? wp_get_current_user()->user_email : '' );
 		$phone = isset( $_POST['customer_phone'] ) ? preg_replace( '/[^0-9+()\- ]/', '', wp_unslash( $_POST['customer_phone'] ) ) : '';
 		$city_ref = isset( $_POST['city_ref'] ) ? sanitize_text_field( wp_unslash( $_POST['city_ref'] ) ) : '';
+		$settlement_ref = isset( $_POST['settlement_ref'] ) ? sanitize_text_field( wp_unslash( $_POST['settlement_ref'] ) ) : $city_ref;
 		$city = isset( $_POST['city_name'] ) ? sanitize_text_field( wp_unslash( $_POST['city_name'] ) ) : '';
 		$warehouse_ref = isset( $_POST['warehouse_ref'] ) ? sanitize_text_field( wp_unslash( $_POST['warehouse_ref'] ) ) : '';
 		$delivery_type = isset( $_POST['delivery_type'] ) ? sanitize_key( wp_unslash( $_POST['delivery_type'] ) ) : 'branch';
@@ -635,7 +645,7 @@ JS;
 			if ( ! $this->site_is_pro() || ! $street_ref || '' === $street_query || '' === $building ) {
 				wp_send_json_error( self::t( 'PRO required for this delivery type.' ), 403 );
 			}
-			$street_name = $this->find_street_name( $city_ref, $street_ref, $street_query );
+			$street_name = $this->find_street_name( $settlement_ref, $street_ref, $street_query );
 			if ( '' === $street_name ) {
 				wp_send_json_error( self::t( 'The selected street could not be verified. Please select it again.' ), 400 );
 			}
@@ -827,8 +837,8 @@ JS;
 		}
 	}
 
-	private function find_street_name( $city_ref, $street_ref, $street_query ) {
-		$data = $this->np_request( 'Address', 'searchSettlementStreets', array( 'StreetName' => $street_query, 'SettlementRef' => $city_ref, 'Limit' => 50, 'Page' => 1 ) );
+	private function find_street_name( $settlement_ref, $street_ref, $street_query ) {
+		$data = $this->np_request( 'Address', 'searchSettlementStreets', array( 'StreetName' => $street_query, 'SettlementRef' => $settlement_ref, 'Limit' => 50, 'Page' => 1 ) );
 		if ( is_wp_error( $data ) ) {
 			return '';
 		}
@@ -844,10 +854,9 @@ JS;
 	}
 
 	private function find_warehouse_name( $city_ref, $warehouse_ref, $delivery_type = 'branch' ) {
-		$data = $this->np_request( 'Address', 'getWarehouses', array( 'CityRef' => $city_ref ) );
-		if ( is_wp_error( $data ) ) {
-			return '';
-		}
+		$data = get_transient( 'ua_hpnp_wh_' . md5( $city_ref ) );
+		if ( false === $data ) { $data = $this->np_request( 'Address', 'getWarehouses', array( 'CityRef' => $city_ref, 'Page' => 1, 'Limit' => 500 ) ); }
+		if ( is_wp_error( $data ) || ! is_array( $data ) ) { return ''; }
 		foreach ( $data as $warehouse ) {
 			if ( isset( $warehouse['Ref'] ) && hash_equals( (string) $warehouse['Ref'], (string) $warehouse_ref ) ) {
 				$category = strtolower( (string) ( $warehouse['CategoryOfWarehouse'] ?? '' ) );
