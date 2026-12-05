@@ -712,11 +712,10 @@ JS;
 		}
 		$seller = get_userdata( $seller_id );
 		if ( $seller && is_email( $seller->user_email ) ) {
-			wp_mail(
-				$seller->user_email,
-				self::t( 'New Nova Poshta delivery order:' ) . ' ' . $listing->post_title,
-				$text . "\n" . self::t( 'Listing URL:' ) . ' ' . get_permalink( $listing_id )
-			);
+			$account_page = get_page_by_path( 'shop-account' );
+			$seller_cabinet = $account_page ? get_permalink( $account_page ) : home_url( '/shop-account/' );
+			$seller_message = $text . "\n" . self::t( 'Listing URL:' ) . ' ' . get_permalink( $listing_id ) . "\n\n" . self::t( 'Після пакування створіть ТТН у власному застосунку або кабінеті Нової пошти. Потім відкрийте кабінет продавця та внесіть номер ТТН у це замовлення.' ) . "\n" . $seller_cabinet;
+			wp_mail( $seller->user_email, self::t( 'New Nova Poshta delivery order:' ) . ' ' . $listing->post_title, $seller_message, array( 'Reply-To: ' . $name . ' <' . $email . '>' ) );
 		}
 		$buyer = get_userdata( $buyer_id );
 		if ( $buyer && is_email( $buyer->user_email ) ) {
@@ -767,15 +766,17 @@ JS;
 		$seller_id = absint( get_post_meta( $order_id, '_ua_hpnp_seller_id', true ) );
 		if ( get_current_user_id() !== $seller_id && ! current_user_can( 'manage_options' ) ) { wp_die( esc_html( self::t( 'You cannot manage this order.' ) ) ); }
 		$ttn = isset( $_POST['ttn'] ) ? preg_replace( '/[^0-9]/', '', wp_unslash( $_POST['ttn'] ) ) : '';
-		if ( strlen( $ttn ) < 10 || strlen( $ttn ) > 20 ) {
+		if ( ! preg_match( '/^(20|59)[0-9]{12}$/', $ttn ) ) {
 			wp_safe_redirect( add_query_arg( 'hps_np_error', 'ttn', wp_get_referer() ?: home_url( '/' ) ) ); exit;
 		}
+		$old_ttn = (string) get_post_meta( $order_id, '_ua_hpnp_ttn', true );
 		update_post_meta( $order_id, '_ua_hpnp_ttn', $ttn );
 		update_post_meta( $order_id, '_ua_hpnp_order_status', 'shipped' );
 		$buyer_email = sanitize_email( get_post_meta( $order_id, '_ua_hpnp_customer_email', true ) );
 		if ( $buyer_email && is_email( $buyer_email ) ) {
 			wp_mail( $buyer_email, self::t( 'Your parcel has been shipped' ) . ' — ' . $ttn, self::t( 'The seller has shipped your order. Nova Poshta tracking number:' ) . ' ' . $ttn . "\n" . 'https://novaposhta.ua/tracking/' );
 		}
+		if ( $old_ttn !== $ttn ) { $this->sync_tracking_statuses(); }
 		wp_safe_redirect( wp_get_referer() ?: home_url( '/' ) ); exit;
 	}
 
@@ -813,14 +814,11 @@ JS;
 				if ( ! $status ) { $status = get_post_meta( $id, '_ua_hpnp_order_status', true ) ?: 'new'; }
 				$delivery = $city . ( $warehouse ? ', ' . $warehouse : ', ' . get_post_meta( $id, '_ua_hpnp_street_name', true ) . ' ' . get_post_meta( $id, '_ua_hpnp_building', true ) );
 				echo '<tr><td>' . esc_html( '#' . $id . ' ' . get_the_date( 'd.m.Y', $order ) ) . '</td><td><a href="' . esc_url( get_permalink( $listing_id ) ) . '">' . esc_html( get_the_title( $listing_id ) ) . '</a></td><td>' . esc_html( $name ) . '<br><a href="tel:' . esc_attr( $phone ) . '">' . esc_html( $phone ) . '</a><br>' . esc_html( $email ) . '</td><td>' . esc_html( $delivery ) . '</td><td>' . esc_html( $status ) . '</td><td>';
-				if ( $ttn ) {
-					echo '<strong>' . esc_html( $ttn ) . '</strong><br><a target="_blank" rel="noopener" href="https://novaposhta.ua/tracking/?cargo_number=' . esc_attr( $ttn ) . '">' . esc_html( self::t( 'Відстежити' ) ) . '</a>';
-				} else {
-					echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
-					echo '<input type="hidden" name="action" value="ua_hpnp_save_tracking"><input type="hidden" name="order_id" value="' . esc_attr( $id ) . '">';
-					wp_nonce_field( 'ua_hpnp_tracking_' . $id );
-					echo '<input name="ttn" inputmode="numeric" pattern="[0-9]{10,20}" placeholder="' . esc_attr( self::t( 'Введіть номер ТТН' ) ) . '" required style="max-width:150px"><button type="submit" class="hps-btn">' . esc_html( self::t( 'Зберегти ТТН' ) ) . '</button></form>';
-				}
+				echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+				echo '<input type="hidden" name="action" value="ua_hpnp_save_tracking"><input type="hidden" name="order_id" value="' . esc_attr( $id ) . '">';
+				wp_nonce_field( 'ua_hpnp_tracking_' . $id );
+				echo '<input name="ttn" inputmode="numeric" pattern="(20|59)[0-9]{12}" value="' . esc_attr( $ttn ) . '" placeholder="' . esc_attr( self::t( 'Введіть номер ТТН' ) ) . '" required style="max-width:150px"><button type="submit" class="hps-btn">' . esc_html( $ttn ? self::t( 'Оновити ТТН' ) : self::t( 'Зберегти ТТН' ) ) . '</button></form>';
+				if ( $ttn ) echo '<a target="_blank" rel="noopener" href="https://novaposhta.ua/tracking/?cargo_number=' . esc_attr( $ttn ) . '">' . esc_html( self::t( 'Відстежити' ) ) . '</a>';
 				echo '</td></tr>';
 			}
 			echo '</tbody></table></div>';
@@ -839,6 +837,8 @@ JS;
 		foreach ( $orders as $order ) {
 			$ttn = (string) get_post_meta( $order->ID, '_ua_hpnp_ttn', true );
 			$phone = preg_replace( '/[^0-9]/', '', (string) get_post_meta( $order->ID, '_ua_hpnp_customer_phone', true ) );
+			if ( 10 === strlen( $phone ) && '0' === substr( $phone, 0, 1 ) ) { $phone = '38' . $phone; }
+			if ( 12 === strlen( $phone ) && '380' === substr( $phone, 0, 3 ) ) { /* already normalized */ }
 			if ( '' === $ttn || '' === $phone ) { continue; }
 			$data = $this->np_request( 'TrackingDocument', 'getStatusDocuments', array(
 				'Documents' => array( array( 'DocumentNumber' => $ttn, 'Phone' => $phone ) ),
