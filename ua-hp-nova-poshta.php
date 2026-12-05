@@ -594,7 +594,7 @@ JS;
 		$building = isset( $_POST['building'] ) ? sanitize_text_field( wp_unslash( $_POST['building'] ) ) : '';
 		$apartment = isset( $_POST['apartment'] ) ? sanitize_text_field( wp_unslash( $_POST['apartment'] ) ) : '';
 		$note = isset( $_POST['customer_note'] ) ? sanitize_textarea_field( wp_unslash( $_POST['customer_note'] ) ) : '';
-		if ( ! $listing_id || '' === $name || strlen( preg_replace( '/\D/', '', $phone ) ) < 10 || ! $city_ref || '' === $city || ! in_array( $delivery_type, array( 'branch', 'postomat', 'address' ), true ) ) {
+		if ( ! $listing_id || '' === $name || ! is_email( $email ) || strlen( preg_replace( '/\D/', '', $phone ) ) < 10 || ! $city_ref || '' === $city || ! in_array( $delivery_type, array( 'branch', 'postomat', 'address' ), true ) ) {
 			wp_send_json_error( self::t( 'Please fill in all required fields.' ), 400 );
 		}
 		$listing = get_post( $listing_id );
