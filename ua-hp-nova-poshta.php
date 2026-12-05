@@ -4,7 +4,7 @@
  * Plugin URI: https://uaserver.pp.ua/
  * Update URI: https://github.com/portallcomua/UA-HP-Nova-Poshta
  * Description: Person-to-person Nova Poshta delivery requests for HivePress listings.
- * Version: 1.5.1
+ * Version: 1.5.2
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: UAServer
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'UA_HPNP_VERSION', '1.5.1' );
+define( 'UA_HPNP_VERSION', '1.5.2' );
 define( 'UA_HPNP_FILE', __FILE__ );
 define( 'UA_HPNP_BASENAME', plugin_basename( __FILE__ ) );
 define( 'UA_HPNP_REPOSITORY', 'portallcomua/UA-HP-Nova-Poshta' );
@@ -601,7 +601,11 @@ JS;
 		if ( ! $listing || 'hp_listing' !== $listing->post_type || 'publish' !== $listing->post_status ) {
 			wp_send_json_error( self::t( 'Listing not found.' ), 404 );
 		}
+		$seller_id = (int) $listing->post_author;
 		$buyer_id = get_current_user_id();
+		if ( $buyer_id && $buyer_id === $seller_id && ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( self::t( 'You cannot order your own listing.' ), 403 );
+		}
 		if ( ! $buyer_id ) {
 			if ( email_exists( $email ) ) {
 				wp_send_json_error( self::t( 'This email is already registered. Please log in and place the order again.' ), 409 );
@@ -624,10 +628,6 @@ JS;
 			}
 			update_user_meta( $buyer_id, 'billing_phone', $phone );
 			if ( function_exists( 'wp_new_user_notification' ) ) { wp_new_user_notification( $buyer_id, null, 'user' ); }
-		}
-		$seller_id = (int) $listing->post_author;
-		if ( $buyer_id === $seller_id && ! current_user_can( 'manage_options' ) ) {
-			wp_send_json_error( self::t( 'You cannot order your own listing.' ), 403 );
 		}
 		$warehouse_name = '';
 		$street_name = '';
@@ -813,9 +813,15 @@ JS;
 			update_post_meta( $order->ID, '_ua_hpnp_tracking_status', $new_status );
 			update_post_meta( $order->ID, '_ua_hpnp_tracking_date', sanitize_text_field( $item['DateCreated'] ?? '' ) );
 			if ( $new_status !== $old_status ) {
+				$message = self::t( 'Your parcel status:' ) . ' ' . $new_status . "\n" . self::t( 'Tracking number:' ) . ' ' . $ttn;
 				$buyer_email = sanitize_email( get_post_meta( $order->ID, '_ua_hpnp_customer_email', true ) );
 				if ( $buyer_email && is_email( $buyer_email ) ) {
-					wp_mail( $buyer_email, self::t( 'Nova Poshta delivery status updated' ), self::t( 'Your parcel status:' ) . ' ' . $new_status . "\n" . self::t( 'Tracking number:' ) . ' ' . $ttn );
+					wp_mail( $buyer_email, self::t( 'Nova Poshta delivery status updated' ), $message );
+				}
+				$seller_id = absint( get_post_meta( $order->ID, '_ua_hpnp_seller_id', true ) );
+				$seller = $seller_id ? get_userdata( $seller_id ) : false;
+				if ( $seller && is_email( $seller->user_email ) ) {
+					wp_mail( $seller->user_email, self::t( 'Nova Poshta delivery status updated' ), $message );
 				}
 			}
 		}
