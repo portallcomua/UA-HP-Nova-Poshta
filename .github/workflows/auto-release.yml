@@ -1,5 +1,7 @@
 name: Automatic plugin release
 
+# Triggered on main updates and manual dispatch.
+
 on:
   workflow_dispatch:
   push:
