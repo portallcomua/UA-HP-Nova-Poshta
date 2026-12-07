@@ -4,7 +4,7 @@
  * Plugin URI: https://uaserver.pp.ua/
  * Update URI: https://github.com/portallcomua/UA-HP-Nova-Poshta
  * Description: Person-to-person Nova Poshta delivery requests for HivePress listings.
- * Version: 1.7.0
+ * Version: 1.7.1
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: UAServer
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'UA_HPNP_VERSION', '1.7.0' );
+define( 'UA_HPNP_VERSION', '1.7.1' );
 define( 'UA_HPNP_FILE', __FILE__ );
 define( 'UA_HPNP_BASENAME', plugin_basename( __FILE__ ) );
 define( 'UA_HPNP_REPOSITORY', 'portallcomua/UA-HP-Nova-Poshta' );
@@ -610,7 +610,7 @@ final class UA_HP_Nova_Poshta {
 					'blocks' => array(
 						'ua_hpnp_delivery_button' => array(
 							'type' => 'content',
-							'content' => '<button type="button" class="hp-button hp-button--primary button button-primary ua-hpnp-buy" data-ua-hpnp-open="1">' . esc_html( self::t( 'Buy with delivery (Nova Poshta)' ) ) . '</button>',
+							'content' => '<button type="button" class="hp-button hp-button--primary button button-primary ua-hpnp-buy" data-ua-hpnp-open="1">' . '<img class="ua-hpnp-logo" src="https://bookmarket.pp.ua/wp-content/uploads/2026/12/np-logo.png" alt="" aria-hidden="true">' . esc_html( self::t( 'Buy with delivery (Nova Poshta)' ) ) . '</button>',
 							'_order' => 15,
 						),
 					),
@@ -650,7 +650,7 @@ final class UA_HP_Nova_Poshta {
 			return $content;
 		}
 		$this->listing_button_rendered = true;
-		$button = '<div class="ua-hpnp-listing-action" style="margin:16px 0"><button type="button" class="hp-button hp-button--primary button button-primary ua-hpnp-buy" data-ua-hpnp-open="1">' . esc_html( self::t( 'Buy with delivery (Nova Poshta)' ) ) . '</button></div>';
+		$button = '<div class="ua-hpnp-listing-action" style="margin:16px 0"><button type="button" class="hp-button hp-button--primary button button-primary ua-hpnp-buy" data-ua-hpnp-open="1">' . '<img class="ua-hpnp-logo" src="https://bookmarket.pp.ua/wp-content/uploads/2026/12/np-logo.png" alt="" aria-hidden="true">' . esc_html( self::t( 'Buy with delivery (Nova Poshta)' ) ) . '</button></div>';
 		return $content . $button;
 	}
 
@@ -663,7 +663,7 @@ final class UA_HP_Nova_Poshta {
 			return;
 		}
 		$this->listing_button_rendered = true;
-		echo '<button type="button" class="ua-hpnp-floating-order" style="display:none" data-ua-hpnp-open="1">' . esc_html( self::t( 'Buy with delivery (Nova Poshta)' ) ) . '</button>';
+		echo '<button type="button" class="ua-hpnp-floating-order" style="display:none" data-ua-hpnp-open="1">' . '<img class="ua-hpnp-logo" src="https://bookmarket.pp.ua/wp-content/uploads/2026/12/np-logo.png" alt="" aria-hidden="true">' . esc_html( self::t( 'Buy with delivery (Nova Poshta)' ) ) . '</button>';
 	}
 
 	public function render_modal() {
