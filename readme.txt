@@ -10,6 +10,11 @@ Person-to-person Nova Poshta delivery requests and tracking cabinets for HivePre
 
 == Changelog ==
 
+= 1.7.3 =
+* Remove TTN entry and automatic tracking from buyer and seller accounts. Sellers take parcels to a Nova Poshta branch; the postal operator processes shipment. No TTN is created, entered or tracked on BookMarket.
+* Keep Nova Poshta API for buyer-side settlement, branch and delivery-address lookup only.
+
+
 = 1.7.0 =
 * Moved frontend script and styles to standalone assets (cache/defer safe).
 * Fixed template block detection so the order button never disappears across themes.
