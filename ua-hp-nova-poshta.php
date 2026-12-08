@@ -165,29 +165,17 @@ final class UA_HP_Nova_Poshta {
 			'Could not create your account. Please try again or contact the site administrator.' => 'Не вдалося створити обліковий запис. Спробуйте ще раз або зверніться до адміністратора.',
 			'Your order has been sent to the seller' => 'Ваше замовлення передано продавцю',
 			'The seller will contact you when the parcel is ready.' => 'Продавець зв’яжеться з вами, коли посилка буде готова до відправки.',
-			'Your parcel has been shipped' => 'Ваше замовлення відправлено',
-			'The seller has shipped your order. Nova Poshta tracking number:' => 'Продавець відправив ваше замовлення. Номер ТТН Нової пошти:',
-			'Nova Poshta delivery status updated' => 'Оновлено статус доставки Новою поштою',
-			'Your parcel status:' => 'Статус вашої посилки:',
-			'Tracking number:' => 'Номер ТТН:',
 			'Замовлення Новою поштою' => 'Замовлення Новою поштою',
 			'Поки що нових замовлень немає.' => 'Поки що нових замовлень немає.',
 			'Товар' => 'Товар',
 			'Покупець' => 'Покупець',
 			'Доставка' => 'Доставка',
 			'Статус' => 'Статус',
-			'Відстежити' => 'Відстежити',
-			'Введіть номер ТТН' => '14 цифр ТТН',
-			'Зберегти ТТН' => 'Зберегти ТТН',
-			'Оновити ТТН' => 'Оновити ТТН',
-			'Оновити статус' => 'Оновити статус',
 			'Мої замовлення' => 'Мої замовлення (доставка Новою поштою)',
 			'Продавець' => 'Продавець',
 			'Покупець / телефон' => 'Покупець / телефон',
 			'Місто / відділення' => 'Місто / відділення',
-			'Статус НП' => 'Статус НП',
 			'Date' => 'Дата',
-			'Після створення ТТН у кабінеті Нової пошти додайте її номер до замовлення. Статуси перевіряються автоматично приблизно раз на годину.' => 'Після створення ТТН у додатку чи кабінеті Нової пошти додайте її 14-значний номер до замовлення. Статуси перевіряються автоматично щогодини.',
 			'Log in to view your orders.' => 'Увійдіть на сайт, щоб переглядати ваші замовлення.',
 			'Order not found.' => 'Замовлення не знайдено.',
 			'You cannot manage this order.' => 'У вас немає прав для керування цим замовленням.',
@@ -240,16 +228,6 @@ final class UA_HP_Nova_Poshta {
 			$addr = $wh ?: trim( get_post_meta( $post_id, '_ua_hpnp_street_name', true ) . ' ' . get_post_meta( $post_id, '_ua_hpnp_building', true ) );
 			echo esc_html( get_post_meta( $post_id, '_ua_hpnp_city_name', true ) . ', ' . $addr );
 		}
-	}
-
-	private function human_status( $status ) {
-		if ( '' === $status || 'new' === $status ) {
-			return self::t( 'Нове замовлення — очікує відправки' );
-		}
-		if ( 'shipped' === $status ) {
-			return self::t( 'Відправлено (ТТН додано)' );
-		}
-		return $status;
 	}
 
 	public function search_orders_admin( $query ) {
@@ -1083,7 +1061,7 @@ final class UA_HP_Nova_Poshta {
 			$seller_cabinet = $seller_page ? get_permalink( $seller_page ) : home_url( '/seller-orders/' );
 			$seller_message = $text
 				. "\n" . self::t( 'Listing URL:' ) . ' ' . get_permalink( $listing_id )
-				. "\n\nПісля відправки посилки у відділенні Нової пошти додайте номер ТТН у кабінеті продавця:\n"
+				. "\n\nПісля отримання замовлення зв’яжіться з покупцем за потреби, запакуйте книгу та віднесіть її до зручного відділення Нової пошти. Оператор оформить відправлення. На BookMarket нічого додатково оформлювати не потрібно. Кабінет продавця: "
 				. $seller_cabinet;
 			wp_mail(
 				$seller->user_email,
