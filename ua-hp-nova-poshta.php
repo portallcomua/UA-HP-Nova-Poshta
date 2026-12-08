@@ -4,7 +4,7 @@
  * Plugin URI: https://uaserver.pp.ua/
  * Update URI: https://github.com/portallcomua/UA-HP-Nova-Poshta
  * Description: Person-to-person Nova Poshta delivery requests for HivePress listings.
- * Version: 1.7.2
+ * Version: 1.7.3
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: UAServer
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'UA_HPNP_VERSION', '1.7.2' );
+define( 'UA_HPNP_VERSION', '1.7.3' );
 define( 'UA_HPNP_FILE', __FILE__ );
 define( 'UA_HPNP_BASENAME', plugin_basename( __FILE__ ) );
 define( 'UA_HPNP_REPOSITORY', 'portallcomua/UA-HP-Nova-Poshta' );
@@ -38,10 +38,9 @@ final class UA_HP_Nova_Poshta {
 
 	private function __construct() {
 		add_action( 'init', array( $this, 'register_order_type' ) );
-		add_action( 'init', array( $this, 'schedule_tracking_sync' ), 30 );
+		wp_clear_scheduled_hook( 'ua_hpnp_sync_tracking' );
 		add_action( 'init', array( $this, 'maybe_create_pages' ), 35 );
-		add_action( 'ua_hpnp_sync_tracking', array( $this, 'sync_tracking_statuses' ) );
-		add_action( 'admin_post_ua_hpnp_save_tracking', array( $this, 'save_tracking' ) );
+		// Shipment and waybill handling are completed offline, at the Nova Poshta branch.
 		add_action( 'admin_post_ua_hpnp_recreate_pages', array( $this, 'recreate_pages_admin' ) );
 		add_shortcode( 'ua_hpnp_seller_orders', array( $this, 'render_seller_orders' ) );
 		add_shortcode( 'ua_hpnp_buyer_orders', array( $this, 'render_buyer_orders' ) );
@@ -69,7 +68,6 @@ final class UA_HP_Nova_Poshta {
 		add_action( 'wp_ajax_nopriv_ua_hpnp_submit', array( $this, 'ajax_submit' ) );
 		add_action( 'wp_ajax_ua_hpnp_nonce', array( $this, 'ajax_nonce' ) );
 		add_action( 'wp_ajax_nopriv_ua_hpnp_nonce', array( $this, 'ajax_nonce' ) );
-		add_action( 'wp_ajax_ua_hpnp_refresh_tracking', array( $this, 'ajax_refresh_tracking' ) );
 		add_action( 'wp_ajax_ua_hpnp_test_api', array( $this, 'ajax_test_api' ) );
 
 		add_filter( 'plugin_action_links_' . UA_HPNP_BASENAME, array( $this, 'plugin_links' ) );
@@ -224,8 +222,6 @@ final class UA_HP_Nova_Poshta {
 			'ua_hpnp_seller' => self::t( 'Продавець' ),
 			'ua_hpnp_buyer' => self::t( 'Покупець / телефон' ),
 			'ua_hpnp_destination' => self::t( 'Місто / відділення' ),
-			'ua_hpnp_ttn' => 'ТТН',
-			'ua_hpnp_status' => self::t( 'Статус НП' ),
 			'date' => $columns['date'] ?? self::t( 'Date' ),
 		);
 	}
@@ -243,11 +239,6 @@ final class UA_HP_Nova_Poshta {
 			$wh = get_post_meta( $post_id, '_ua_hpnp_warehouse_name', true );
 			$addr = $wh ?: trim( get_post_meta( $post_id, '_ua_hpnp_street_name', true ) . ' ' . get_post_meta( $post_id, '_ua_hpnp_building', true ) );
 			echo esc_html( get_post_meta( $post_id, '_ua_hpnp_city_name', true ) . ', ' . $addr );
-		} elseif ( 'ua_hpnp_ttn' === $column ) {
-			echo esc_html( get_post_meta( $post_id, '_ua_hpnp_ttn', true ) ?: '—' );
-		} elseif ( 'ua_hpnp_status' === $column ) {
-			$st = get_post_meta( $post_id, '_ua_hpnp_tracking_status', true ) ?: get_post_meta( $post_id, '_ua_hpnp_order_status', true );
-			echo esc_html( $this->human_status( $st ) );
 		}
 	}
 
@@ -268,7 +259,6 @@ final class UA_HP_Nova_Poshta {
 		$term = sanitize_text_field( wp_unslash( $_GET['s'] ) );
 		$query->set( 'meta_query', array(
 			'relation' => 'OR',
-			array( 'key' => '_ua_hpnp_ttn', 'value' => $term, 'compare' => 'LIKE' ),
 			array( 'key' => '_ua_hpnp_customer_phone', 'value' => $term, 'compare' => 'LIKE' ),
 			array( 'key' => '_ua_hpnp_customer_name', 'value' => $term, 'compare' => 'LIKE' ),
 		) );
@@ -305,8 +295,6 @@ final class UA_HP_Nova_Poshta {
 			'Building number' => get_post_meta( $post->ID, '_ua_hpnp_building', true ),
 			'Apartment (optional)' => get_post_meta( $post->ID, '_ua_hpnp_apartment', true ),
 			'Comment' => get_post_meta( $post->ID, '_ua_hpnp_customer_note', true ),
-			'ТТН' => get_post_meta( $post->ID, '_ua_hpnp_ttn', true ) ?: '—',
-			'Статус НП' => $this->human_status( get_post_meta( $post->ID, '_ua_hpnp_tracking_status', true ) ?: get_post_meta( $post->ID, '_ua_hpnp_order_status', true ) ),
 		);
 		echo '<table class="widefat striped"><tbody>';
 		foreach ( $rows as $label => $value ) {
@@ -1120,8 +1108,11 @@ final class UA_HP_Nova_Poshta {
 		return '<div class="ua-hpnp-card"><p>' . esc_html( $msg ) . '</p>' . wp_login_form( array( 'echo' => false ) ) . '</div>';
 	}
 
+	/**
+	 * Buyer order history. Shipment and any Nova Poshta waybill are handled
+	 * directly by buyer and seller; BookMarket does not create or track TTNs.
+	 */
 	public function render_buyer_orders() {
-		$this->enqueue_front_assets_now();
 		if ( ! is_user_logged_in() ) {
 			return $this->login_prompt_html( self::t( 'Log in to view your orders.' ) );
 		}
@@ -1138,110 +1129,38 @@ final class UA_HP_Nova_Poshta {
 				array( 'key' => '_ua_hpnp_customer_email', 'value' => $user->user_email, 'compare' => '=' ),
 			),
 		) );
-		$nonce = wp_create_nonce( 'ua_hpnp_front' );
 		ob_start();
 		echo '<section class="ua-hpnp-account"><h2>' . esc_html( self::t( 'Мої замовлення' ) ) . '</h2>';
 		if ( ! $orders ) {
 			echo '<p>' . esc_html( self::t( 'Поки що нових замовлень немає.' ) ) . '</p></section>';
 			return ob_get_clean();
 		}
-		echo '<div class="ua-hpnp-scroll"><table class="ua-hpnp-table"><thead><tr><th>#</th><th>' . esc_html( self::t( 'Товар' ) ) . '</th><th>' . esc_html( self::t( 'Продавець' ) ) . '</th><th>' . esc_html( self::t( 'Доставка' ) ) . '</th><th>ТТН / Статус НП</th></tr></thead><tbody>';
+		echo '<div class="ua-hpnp-scroll"><table class="ua-hpnp-table"><thead><tr><th>#</th><th>' . esc_html( self::t( 'Товар' ) ) . '</th><th>' . esc_html( self::t( 'Продавець' ) ) . '</th><th>' . esc_html( self::t( 'Доставка' ) ) . '</th></tr></thead><tbody>';
 		foreach ( $orders as $order ) {
 			$id = (int) $order->ID;
 			$listing_id = absint( get_post_meta( $id, '_ua_hpnp_listing_id', true ) );
 			$seller = get_userdata( absint( get_post_meta( $id, '_ua_hpnp_seller_id', true ) ) );
 			$city = get_post_meta( $id, '_ua_hpnp_city_name', true );
 			$warehouse = get_post_meta( $id, '_ua_hpnp_warehouse_name', true );
-			$ttn = get_post_meta( $id, '_ua_hpnp_ttn', true );
-			$status = $this->human_status( get_post_meta( $id, '_ua_hpnp_tracking_status', true ) ?: get_post_meta( $id, '_ua_hpnp_order_status', true ) );
 			$delivery = $city . ( $warehouse ? ', ' . $warehouse : ', ' . get_post_meta( $id, '_ua_hpnp_street_name', true ) . ' ' . get_post_meta( $id, '_ua_hpnp_building', true ) );
 			$listing_title = $listing_id ? get_the_title( $listing_id ) : ( '#' . $id );
 			$listing_link = $listing_id ? get_permalink( $listing_id ) : '';
 			echo '<tr>';
-			echo '<td>#' . $id . '<br><span class="ua-hpnp-muted">' . esc_html( get_the_date( 'd.m.Y', $order ) ) . '</span></td>';
+			echo '<td>#' . esc_html( $id ) . '<br><span class="ua-hpnp-muted">' . esc_html( get_the_date( 'd.m.Y', $order ) ) . '</span></td>';
 			echo '<td>' . ( $listing_link ? '<a href="' . esc_url( $listing_link ) . '">' . esc_html( $listing_title ) . '</a>' : esc_html( $listing_title ) ) . '</td>';
 			echo '<td>' . esc_html( $seller ? $seller->display_name : '—' ) . '</td>';
 			echo '<td>' . esc_html( $delivery ) . '</td>';
-			echo '<td>';
-			if ( $ttn ) {
-				echo '<strong>' . esc_html( $ttn ) . '</strong><br>';
-				echo '<span class="ua-hpnp-status" id="ua-hpnp-status-' . esc_attr( $id ) . '">' . esc_html( $status ) . '</span><br>';
-				echo '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">';
-				echo '<a class="ua-hpnp-btn ua-hpnp-btn--secondary" target="_blank" rel="noopener" href="https://novaposhta.ua/tracking/?cargo_number=' . rawurlencode( $ttn ) . '">' . esc_html( self::t( 'Відстежити' ) ) . '</a>';
-				echo '<button type="button" class="ua-hpnp-btn ua-hpnp-btn--secondary" data-ua-hpnp-refresh="' . esc_attr( $id ) . '" data-nonce="' . esc_attr( $nonce ) . '">' . esc_html( self::t( 'Оновити статус' ) ) . '</button>';
-				echo '</div>';
-			} else {
-				echo '<span class="ua-hpnp-status">' . esc_html( $status ) . '</span>';
-			}
-			echo '</td></tr>';
+			echo '</tr>';
 		}
 		echo '</tbody></table></div></section>';
 		return ob_get_clean();
 	}
 
-	public function schedule_tracking_sync() {
-		if ( ! wp_next_scheduled( 'ua_hpnp_sync_tracking' ) ) {
-			wp_schedule_event( time() + 900, 'hourly', 'ua_hpnp_sync_tracking' );
-		}
-	}
-
-	public function save_tracking() {
-		if ( ! is_user_logged_in() ) {
-			auth_redirect();
-		}
-		$order_id = isset( $_POST['order_id'] ) ? absint( $_POST['order_id'] ) : 0;
-		check_admin_referer( 'ua_hpnp_tracking_' . $order_id );
-		$order = get_post( $order_id );
-		if ( ! $order || 'ua_hpnp_order' !== $order->post_type ) {
-			wp_die( esc_html( self::t( 'Order not found.' ) ) );
-		}
-		$seller_id = absint( get_post_meta( $order_id, '_ua_hpnp_seller_id', true ) );
-		if ( get_current_user_id() !== $seller_id && ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html( self::t( 'You cannot manage this order.' ) ) );
-		}
-		$ttn = isset( $_POST['ttn'] ) ? preg_replace( '/[^0-9]/', '', wp_unslash( $_POST['ttn'] ) ) : '';
-		if ( ! preg_match( '/^(20|59)[0-9]{12}$/', $ttn ) ) {
-			wp_safe_redirect( add_query_arg( 'hps_np_error', 'ttn', wp_get_referer() ?: home_url( '/' ) ) );
-			exit;
-		}
-		$old_ttn = (string) get_post_meta( $order_id, '_ua_hpnp_ttn', true );
-		update_post_meta( $order_id, '_ua_hpnp_ttn', $ttn );
-		update_post_meta( $order_id, '_ua_hpnp_order_status', 'shipped' );
-		$buyer_email = sanitize_email( get_post_meta( $order_id, '_ua_hpnp_customer_email', true ) );
-		if ( $buyer_email && is_email( $buyer_email ) && $old_ttn !== $ttn ) {
-			wp_mail(
-				$buyer_email,
-				self::t( 'Your parcel has been shipped' ) . ' — ' . $ttn,
-				self::t( 'The seller has shipped your order. Nova Poshta tracking number:' ) . ' ' . $ttn . "\n" . 'https://novaposhta.ua/tracking/?cargo_number=' . rawurlencode( $ttn )
-			);
-		}
-		$this->sync_single_order_tracking( $order_id );
-		wp_safe_redirect( remove_query_arg( 'hps_np_error', wp_get_referer() ?: home_url( '/' ) ) );
-		exit;
-	}
-
-	public function ajax_refresh_tracking() {
-		$this->verify_ajax( true, true );
-		$order_id = isset( $_POST['order_id'] ) ? absint( $_POST['order_id'] ) : 0;
-		$order = get_post( $order_id );
-		if ( ! $order || 'ua_hpnp_order' !== $order->post_type ) {
-			wp_send_json_error( self::t( 'Order not found.' ), 404 );
-		}
-		$uid = get_current_user_id();
-		$seller_id = absint( get_post_meta( $order_id, '_ua_hpnp_seller_id', true ) );
-		$buyer_id = absint( get_post_meta( $order_id, '_ua_hpnp_buyer_id', true ) );
-		if ( $uid !== $seller_id && $uid !== $buyer_id && ! current_user_can( 'manage_options' ) ) {
-			wp_send_json_error( self::t( 'You cannot manage this order.' ), 403 );
-		}
-		$res = $this->sync_single_order_tracking( $order_id );
-		if ( is_wp_error( $res ) ) {
-			wp_send_json_error( $res->get_error_message(), 502 );
-		}
-		wp_send_json_success( array( 'status' => $this->human_status( $res ) ) );
-	}
-
+	/**
+	 * The same order inbox is used by ordinary listing owners and Shop-role users.
+	 * No TTN entry, shipment status or carrier tracking is required on BookMarket.
+	 */
 	public function render_seller_orders() {
-		$this->enqueue_front_assets_now();
 		if ( ! is_user_logged_in() ) {
 			return $this->login_prompt_html( self::t( 'Log in to view your orders.' ) );
 		}
@@ -1255,16 +1174,12 @@ final class UA_HP_Nova_Poshta {
 			'meta_key' => '_ua_hpnp_seller_id',
 			'meta_value' => $seller_id,
 		) );
-		$nonce = wp_create_nonce( 'ua_hpnp_front' );
 		ob_start();
 		echo '<section class="ua-hpnp-orders"><h3>' . esc_html( self::t( 'Замовлення Новою поштою' ) ) . '</h3>';
-		if ( isset( $_GET['hps_np_error'] ) && 'ttn' === $_GET['hps_np_error'] ) {
-			echo '<div class="ua-hpnp-message is-error">' . esc_html( self::t( 'Некоректний номер ТТН. Номер має складатися з 14 цифр і починатися з 20 або 59.' ) ) . '</div>';
-		}
 		if ( empty( $orders ) ) {
 			echo '<p>' . esc_html( self::t( 'Поки що нових замовлень немає.' ) ) . '</p>';
 		} else {
-			echo '<div class="ua-hpnp-scroll"><table class="ua-hpnp-table"><thead><tr><th>#</th><th>' . esc_html( self::t( 'Товар' ) ) . '</th><th>' . esc_html( self::t( 'Покупець' ) ) . '</th><th>' . esc_html( self::t( 'Доставка' ) ) . '</th><th>' . esc_html( self::t( 'Статус' ) ) . '</th><th>ТТН</th></tr></thead><tbody>';
+			echo '<div class="ua-hpnp-scroll"><table class="ua-hpnp-table"><thead><tr><th>#</th><th>' . esc_html( self::t( 'Товар' ) ) . '</th><th>' . esc_html( self::t( 'Покупець' ) ) . '</th><th>' . esc_html( self::t( 'Доставка' ) ) . '</th></tr></thead><tbody>';
 			foreach ( $orders as $order ) {
 				$id = (int) $order->ID;
 				$listing_id = absint( get_post_meta( $id, '_ua_hpnp_listing_id', true ) );
@@ -1274,83 +1189,20 @@ final class UA_HP_Nova_Poshta {
 				$city = get_post_meta( $id, '_ua_hpnp_city_name', true );
 				$warehouse = get_post_meta( $id, '_ua_hpnp_warehouse_name', true );
 				$note = get_post_meta( $id, '_ua_hpnp_customer_note', true );
-				$ttn = get_post_meta( $id, '_ua_hpnp_ttn', true );
-				$status = $this->human_status( get_post_meta( $id, '_ua_hpnp_tracking_status', true ) ?: get_post_meta( $id, '_ua_hpnp_order_status', true ) );
 				$delivery = $city . ( $warehouse ? ', ' . $warehouse : ', ' . get_post_meta( $id, '_ua_hpnp_street_name', true ) . ' ' . get_post_meta( $id, '_ua_hpnp_building', true ) );
 				$listing_title = $listing_id ? get_the_title( $listing_id ) : ( '#' . $id );
 				$listing_link = $listing_id ? get_permalink( $listing_id ) : '';
 				echo '<tr>';
-				echo '<td>#' . $id . '<br><span class="ua-hpnp-muted">' . esc_html( get_the_date( 'd.m.Y', $order ) ) . '</span></td>';
+				echo '<td>#' . esc_html( $id ) . '<br><span class="ua-hpnp-muted">' . esc_html( get_the_date( 'd.m.Y', $order ) ) . '</span></td>';
 				echo '<td>' . ( $listing_link ? '<a href="' . esc_url( $listing_link ) . '">' . esc_html( $listing_title ) . '</a>' : esc_html( $listing_title ) ) . '</td>';
 				echo '<td>' . esc_html( $name ) . '<br><a href="tel:' . esc_attr( $phone ) . '">' . esc_html( $phone ) . '</a><br>' . esc_html( $email ) . ( $note ? '<br><small class="ua-hpnp-muted">' . esc_html( $note ) . '</small>' : '' ) . '</td>';
 				echo '<td>' . esc_html( $delivery ) . '</td>';
-				echo '<td><span class="ua-hpnp-status" id="ua-hpnp-status-' . esc_attr( $id ) . '">' . esc_html( $status ) . '</span></td>';
-				echo '<td>';
-				echo '<form class="ua-hpnp-ttn-form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
-				echo '<input type="hidden" name="action" value="ua_hpnp_save_tracking"><input type="hidden" name="order_id" value="' . esc_attr( $id ) . '">';
-				wp_nonce_field( 'ua_hpnp_tracking_' . $id );
-				echo '<input name="ttn" inputmode="numeric" pattern="(20|59)[0-9]{12}" value="' . esc_attr( $ttn ) . '" placeholder="' . esc_attr( self::t( 'Введіть номер ТТН' ) ) . '" required>';
-				echo '<button type="submit" class="ua-hpnp-btn">' . esc_html( $ttn ? self::t( 'Оновити ТТН' ) : self::t( 'Зберегти ТТН' ) ) . '</button>';
-				echo '</form>';
-				if ( $ttn ) {
-					echo '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">';
-					echo '<a class="ua-hpnp-btn ua-hpnp-btn--secondary" target="_blank" rel="noopener" href="https://novaposhta.ua/tracking/?cargo_number=' . rawurlencode( $ttn ) . '">' . esc_html( self::t( 'Відстежити' ) ) . '</a>';
-					echo '<button type="button" class="ua-hpnp-btn ua-hpnp-btn--secondary" data-ua-hpnp-refresh="' . esc_attr( $id ) . '" data-nonce="' . esc_attr( $nonce ) . '">' . esc_html( self::t( 'Оновити статус' ) ) . '</button>';
-					echo '</div>';
-				}
-				echo '</td></tr>';
+				echo '</tr>';
 			}
 			echo '</tbody></table></div>';
 		}
-		echo '<p class="ua-hpnp-muted">' . esc_html( self::t( 'Після створення ТТН у кабінеті Нової пошти додайте її номер до замовлення. Статуси перевіряються автоматично приблизно раз на годину.' ) ) . '</p></section>';
+		echo '<p class="ua-hpnp-muted">' . esc_html( self::t( 'Після отримання замовлення зв’яжіться з покупцем за потреби, запакуйте книгу та віднесіть її до зручного відділення Нової пошти. Оператор оформить відправлення. Створювати або додавати ТТН на BookMarket не потрібно.' ) ) . '</p></section>';
 		return ob_get_clean();
-	}
-
-	private function sync_single_order_tracking( $order_id ) {
-		$ttn = (string) get_post_meta( $order_id, '_ua_hpnp_ttn', true );
-		$phone = $this->normalize_phone( get_post_meta( $order_id, '_ua_hpnp_customer_phone', true ) );
-		if ( '' === $ttn || '' === $phone ) {
-			return new WP_Error( 'ua_hpnp_no_ttn', self::t( 'ТТН або телефон не вказано.' ) );
-		}
-		$data = $this->np_request( 'TrackingDocument', 'getStatusDocuments', array(
-			'Documents' => array( array( 'DocumentNumber' => $ttn, 'Phone' => $phone ) ),
-		) );
-		if ( is_wp_error( $data ) ) {
-			return $data;
-		}
-		if ( empty( $data[0] ) || empty( $data[0]['Status'] ) ) {
-			return get_post_meta( $order_id, '_ua_hpnp_tracking_status', true ) ?: 'shipped';
-		}
-		$item = $data[0];
-		$new_status = sanitize_text_field( $item['Status'] );
-		$old_status = (string) get_post_meta( $order_id, '_ua_hpnp_tracking_status', true );
-		update_post_meta( $order_id, '_ua_hpnp_tracking_status', $new_status );
-		update_post_meta( $order_id, '_ua_hpnp_tracking_date', sanitize_text_field( $item['DateCreated'] ?? '' ) );
-		if ( $new_status !== $old_status ) {
-			$message = self::t( 'Your parcel status:' ) . ' ' . $new_status . "\n" . self::t( 'Tracking number:' ) . ' ' . $ttn;
-			$buyer_email = sanitize_email( get_post_meta( $order_id, '_ua_hpnp_customer_email', true ) );
-			if ( $buyer_email && is_email( $buyer_email ) ) {
-				wp_mail( $buyer_email, self::t( 'Nova Poshta delivery status updated' ), $message );
-			}
-			$seller_id = absint( get_post_meta( $order_id, '_ua_hpnp_seller_id', true ) );
-			$seller = $seller_id ? get_userdata( $seller_id ) : false;
-			if ( $seller && is_email( $seller->user_email ) ) {
-				wp_mail( $seller->user_email, self::t( 'Nova Poshta delivery status updated' ), $message );
-			}
-		}
-		return $new_status;
-	}
-
-	public function sync_tracking_statuses() {
-		$orders = get_posts( array(
-			'post_type' => 'ua_hpnp_order',
-			'post_status' => 'publish',
-			'posts_per_page' => 100,
-			'meta_query' => array( array( 'key' => '_ua_hpnp_ttn', 'compare' => 'EXISTS' ) ),
-		) );
-		foreach ( $orders as $order ) {
-			$this->sync_single_order_tracking( $order->ID );
-		}
 	}
 
 	private function find_street_name( $settlement_ref, $street_ref, $street_query ) {
